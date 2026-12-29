@@ -1,419 +1,1267 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PDF → Markdown · Estructura, tablas y OCR (en el navegador)</title>
-<meta name="description" content="Convierte un PDF a Markdown en Chrome, sin subir nada a ningún servidor: conserva la jerarquía real, reconstruye tablas por alineación de columnas y lee con OCR las páginas con imágenes.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0F2237">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src blob: data:; connect-src https://cdnjs.cloudflare.com https://cdn.jsdelivr.net data: blob:; worker-src blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; base-uri 'none'; form-action 'none'">
+<meta name="author" content="Fernando Borrás Rocher">
+<meta name="description" content="Estructura, tablas y OCR en el navegador">
+<title>Conversor PDF → Markdown · Estructura, tablas y OCR en el navegador</title><link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
 <style>
-  :root{
-    --ink:#15181c; --ink-2:#1c2027; --paper:#f4f1e6; --text:#e7e4dc; --text-dim:#9aa0a8;
-    --scan:#5eead4; --amber:#f2a65a; --bad:#e08a8a; --radius:14px;
-  }
-  *{box-sizing:border-box;}
-  body{margin:0;background:var(--ink);color:var(--text);font-family:'Inter',sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased;}
-  h1,h2,h3{font-family:'Fraunces',serif;font-weight:600;margin:0 0 .4em;letter-spacing:-0.01em;}
-  .mono{font-family:'IBM Plex Mono',monospace;}
-  a{color:inherit;}
-  .wrap{max-width:1080px;margin:0 auto;padding:0 28px;}
-  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--scan);display:flex;align-items:center;gap:.6em;}
-  .eyebrow::before{content:"";width:8px;height:8px;background:var(--scan);border-radius:50%;box-shadow:0 0 10px var(--scan);}
-  header.hero{padding:72px 0 40px;}
-  .hero h1{font-size:clamp(2rem,4vw,3rem);line-height:1.08;color:#fff;margin-top:.5em;}
-  .hero p.lead{font-size:1.05rem;color:var(--text-dim);max-width:60ch;margin:1em 0 0;}
-  .badge-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;}
-  .badge{font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--text-dim);border:1px solid #2a3038;padding:5px 10px;border-radius:999px;}
+:root{
+  --tinta:#0F2237; --acero:#2E4B6B; --acero-claro:#7C93AC; --gris:#5D7691;
+  --papel:#F3F6FA; --blanco:#FFFFFF; --linea:#D8E0E9; --linea-2:#E8EEF4;
+  --brasa:#E4572E; --brasa-osc:#C9441F; --brasa-suave:#FDEBE4;
+  --forjado:#0E7C6B; --forjado-suave:#E0F3EE; --aviso:#8A3617;
+  --c-ctx:#1F6FB2; --c-comp:#6B4FD8; --c-rda:#0E8C7A; --c-tema:#C98200; --c-eval:#E4572E; --c-final:#2E4B6B;
+  --sombra:0 1px 0 rgba(15,34,55,.05), 0 14px 34px -22px rgba(15,34,55,.45);
+  --sombra-alta:0 2px 0 rgba(15,34,55,.04), 0 22px 50px -24px rgba(15,34,55,.55);
+  --r:14px;
+  --display:"Bricolage Grotesque",Georgia,serif;
+  --texto:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--papel);color:var(--tinta);font-family:var(--texto);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;padding-bottom:84px}
+a{color:var(--acero)}
+:focus-visible{outline:3px solid var(--brasa);outline-offset:2px;border-radius:6px}
+.hidden{display:none!important}
+svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+code{font-family:var(--mono);font-size:.85em;background:var(--linea-2);padding:1px 5px;border-radius:5px}
 
-  section{padding:40px 0;border-top:1px solid #262c33;}
-  .section-head{max-width:64ch;margin-bottom:26px;}
-  .section-head h2{font-size:clamp(1.4rem,2.2vw,1.8rem);color:#fff;}
-  .section-head p{color:var(--text-dim);margin-top:.3em;}
+/* Barra superior */
+.topbar{position:sticky;top:0;z-index:40;background:var(--tinta);color:#EAF1F7;box-shadow:0 6px 24px -14px rgba(0,0,0,.6)}
+.tb-in{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px}
+.logo{background:none;border:0;color:#fff;font-family:var(--display);font-weight:800;font-size:24px;letter-spacing:-.03em;cursor:pointer;padding:2px 4px;display:flex;align-items:center;gap:8px}
+.logo em{font-style:normal;color:var(--brasa)}
+.logo .anv{width:30px;height:30px;border-radius:9px;background:var(--brasa);display:grid;place-items:center;color:#fff}
+.stepper{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
+.sdot{display:flex;align-items:center;gap:7px;background:none;border:0;color:#8FA7BE;font:600 13px var(--texto);padding:6px;cursor:pointer;border-radius:10px;white-space:nowrap}
+.sdot:disabled{cursor:not-allowed;opacity:.45}
+.sdot .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid #3E5C7D;font-size:12px;color:#A9C0D4;transition:all .2s}
+.sdot .n svg{width:14px;height:14px}
+.sdot[data-state="done"] .n{background:var(--forjado);border-color:var(--forjado);color:#fff}
+.sdot[data-state="now"]{color:#fff}
+.sdot[data-state="now"] .n{background:var(--brasa);border-color:var(--brasa);color:#fff;box-shadow:0 0 0 4px rgba(228,87,46,.25)}
+.sdot:not(:disabled):hover{background:rgba(255,255,255,.06)}
+.sline{flex:0 1 26px;height:2px;background:#2F4A68;min-width:6px}
+.sline.on{background:var(--forjado)}
+.tb-tools{display:flex;gap:6px}
+.tb-btn{background:transparent;border:1px solid #3E5C7D;color:#C9D8E6;border-radius:9px;padding:6px 10px;font:600 13px var(--texto);cursor:pointer;display:flex;align-items:center;gap:6px}
+.tb-btn:hover{border-color:var(--brasa);color:#fff}
+.progress{height:4px;background:#1E3550}
+.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brasa),#F59E0B);transition:width .4s}
+@media(max-width:960px){.sdot .lbl{display:none}.sdot[data-state="now"] .lbl{display:inline}}
+@media(max-width:720px){
+  .tb-in{flex-wrap:wrap;gap:8px}
+  .stepper{order:3;flex-basis:100%;justify-content:space-between}
+  .sdot[data-state="now"] .lbl{display:none}
+  .tb-btn .lbl{display:none}
+}
 
-  /* ---- tool ---- */
-  .tool-grid{display:grid;grid-template-columns:340px 1fr;gap:28px;align-items:start;}
-  .panel{background:var(--ink-2);border:1px solid #2a3038;border-radius:var(--radius);padding:22px;}
-  .drop{
-    border:1.5px dashed #3a4048;border-radius:10px;padding:28px 16px;text-align:center;
-    cursor:pointer;transition:border-color .15s, background .15s;
-  }
-  .drop.drag{border-color:var(--scan);background:rgba(94,234,212,.06);}
-  .drop p{margin:.4em 0 0;color:var(--text-dim);font-size:.85rem;}
-  .drop strong{color:var(--text);}
-  .file-chip{margin-top:14px;font-family:'IBM Plex Mono',monospace;font-size:.78rem;color:var(--scan);word-break:break-all;display:none;}
+/* Pantallas */
+main{max-width:1180px;margin:0 auto;padding:26px 16px 40px}
+.screen{display:none}
+.screen.on{display:block}
+@media(prefers-reduced-motion:no-preference){.screen.on{animation:rise .35s cubic-bezier(.2,.7,.3,1) both}@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}}
+.sh{display:flex;gap:18px;align-items:flex-start;margin:4px 0 22px}
+.sh-ico{width:64px;height:64px;border-radius:18px;background:var(--c,var(--brasa));color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 12px 24px -14px var(--c,var(--brasa))}
+.sh-ico svg{width:32px;height:32px}
+.sh-step{font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acero-claro);margin:4px 0}
+.sh h2{font-family:var(--display);font-weight:800;font-size:clamp(26px,3.6vw,38px);letter-spacing:-.025em;line-height:1.05;margin:0 0 6px}
+.sh-lede{margin:0;color:var(--gris);font-size:16.5px;max-width:70ch}
+@media(max-width:600px){.sh-ico{width:48px;height:48px;border-radius:14px}.sh-ico svg{width:24px;height:24px}}
 
-  .field{margin-top:18px;}
-  .field label{display:block;font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
-  .field input[type=text], .field select{
-    width:100%;background:#12151a;border:1px solid #2a3038;border-radius:8px;color:var(--text);
-    padding:9px 10px;font-family:'Inter',sans-serif;font-size:.9rem;
-  }
-  .check-row{display:flex;align-items:center;gap:10px;margin-top:14px;}
-  .check-row input{width:16px;height:16px;accent-color:var(--scan);}
-  .check-row label{font-size:.87rem;color:var(--text);}
-  .check-row .hint{color:var(--text-dim);font-size:.78rem;display:block;margin-top:2px;}
+.card{background:var(--blanco);border:1px solid var(--linea);border-radius:var(--r);box-shadow:var(--sombra);padding:20px;margin-bottom:18px}
+.card h3{font-family:var(--display);font-weight:700;font-size:19px;letter-spacing:-.01em;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+.card h3 .num{width:26px;height:26px;border-radius:8px;background:var(--tinta);color:#fff;font:700 13px var(--mono);display:grid;place-items:center}
+.card .sub{margin:0 0 14px;color:var(--gris);font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cols{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:start}
+.sticky{position:sticky;top:96px}
+@media(max-width:900px){.cols{grid-template-columns:1fr}.sticky{position:static}}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
 
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.55em;width:100%;margin-top:20px;
-    padding:13px 22px;border-radius:999px;font-family:'IBM Plex Mono',monospace;font-size:.85rem;
-    text-decoration:none;border:none;cursor:pointer;transition:transform .15s ease, background .15s ease;}
-  .btn.primary{background:var(--scan);color:#08211d;font-weight:500;}
-  .btn.primary:hover{background:#7ff2df;}
-  .btn.primary:disabled{background:#3a4048;color:#7a8087;cursor:not-allowed;}
-  .btn.ghost{border:1px solid #3a4048;color:var(--text);background:transparent;width:auto;margin-top:0;padding:9px 16px;}
-  .btn.ghost:hover{border-color:var(--scan);color:var(--scan);}
+label,.lab{display:block;font-size:13.5px;font-weight:600;margin:0 0 6px;color:var(--acero)}
+label small,.lab small{font-weight:500;color:var(--acero-claro)}
+input[type=text],input[type=password],input[type=number],textarea,select{width:100%;padding:11px 13px;border:1.5px solid var(--linea);border-radius:10px;font-family:var(--texto);font-size:15px;color:var(--tinta);background:#fff;transition:border-color .15s,box-shadow .15s}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acero-claro);box-shadow:0 0 0 4px rgba(124,147,172,.18)}
+input.bad{border-color:var(--brasa);box-shadow:0 0 0 4px rgba(228,87,46,.15)}
+textarea{resize:vertical;min-height:96px;line-height:1.5}
+input::placeholder,textarea::placeholder{color:#9DB0C2}
+.field{margin-bottom:16px}
+.help{font-size:12.8px;color:var(--gris);margin:6px 0 0}
+.help b{color:var(--acero)}
 
-  .output{display:flex;flex-direction:column;gap:16px;min-height:420px;}
-  .log{
-    background:#0e1114;border:1px solid #2a3038;border-radius:10px;padding:14px 16px;
-    font-family:'IBM Plex Mono',monospace;font-size:.8rem;color:var(--text-dim);
-    height:150px;overflow-y:auto;
-  }
-  .log .ok{color:var(--scan);}
-  .log .warn{color:var(--amber);}
-  .log div{margin-bottom:4px;}
+button{font-family:var(--texto);cursor:pointer}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:11px;font-weight:600;font-size:15px;border:1.5px solid transparent;padding:11px 18px;transition:transform .08s,background .15s,border-color .15s;text-decoration:none;line-height:1.2}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--brasa);color:#fff;box-shadow:0 8px 18px -10px var(--brasa)}
+.btn-primary:hover{background:var(--brasa-osc)}
+.btn-big{font-size:17px;padding:14px 24px;border-radius:13px}
+.btn-dark{background:var(--tinta);color:#fff}
+.btn-dark:hover{background:#1c3656}
+.btn-ghost{background:#fff;border-color:var(--linea);color:var(--acero)}
+.btn-ghost:hover{border-color:var(--acero-claro);background:#F7FAFC}
+.btn-ok{background:var(--forjado);color:#fff}
+.btn-ok:hover{background:#0b6457}
+.btn-word{background:#2B579A;color:#fff}
+.btn-word:hover{background:#1e3f7a}
+.btn-sm{padding:7px 12px;font-size:13.5px;border-radius:9px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 
-  .stats{display:flex;gap:10px;flex-wrap:wrap;}
-  .stat{background:var(--ink-2);border:1px solid #2a3038;border-radius:10px;padding:10px 14px;font-family:'IBM Plex Mono',monospace;font-size:.78rem;color:var(--text-dim);}
-  .stat b{color:#fff;font-size:.95rem;display:block;font-family:'Fraunces',serif;}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:#fff;border:1.5px solid var(--linea);border-radius:999px;padding:7px 13px;font-size:13.5px;color:var(--acero);cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.25;text-align:left}
+.chip:hover{border-color:var(--brasa);color:var(--brasa)}
+.chip[aria-pressed="true"]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.chip.mini-ex{font-size:12.5px;padding:4px 10px;border-style:dashed}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1.5px solid var(--linea);background:#fff;border-radius:9px;padding:7px 11px;font-size:13.5px;font-weight:600;color:var(--acero)}
+.seg button:hover{border-color:var(--acero-claro)}
+.seg button[aria-pressed="true"]{background:var(--tinta);border-color:var(--tinta);color:#fff}
 
-  .preview-head{display:flex;align-items:center;justify-content:space-between;}
-  .preview-head h3{color:#fff;font-size:1rem;margin:0;}
-  .preview-actions{display:flex;gap:10px;}
-  pre#preview{
-    flex:1;background:var(--paper);color:#1d1f22;border-radius:10px;padding:20px;
-    font-family:'IBM Plex Mono',monospace;font-size:.82rem;white-space:pre-wrap;word-break:break-word;
-    max-height:520px;overflow-y:auto;margin:0;
-  }
-  .empty-hint{color:var(--text-dim);font-size:.88rem;padding:40px 0;text-align:center;border:1px dashed #2a3038;border-radius:10px;}
+.meto{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.meto button{text-align:left;background:#fff;border:1.5px solid var(--linea);border-radius:12px;padding:10px 12px;color:var(--tinta)}
+.meto button b{display:block;font-size:14px}
+.meto button span{display:block;font-size:12.3px;color:var(--gris);line-height:1.35;margin-top:2px}
+.meto button:hover{border-color:var(--acero-claro)}
+.meto button[aria-pressed="true"]{border-color:var(--tinta);box-shadow:0 0 0 2px var(--tinta);background:var(--papel)}
 
-  /* explainer sections reused from the docs */
-  .problems{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
-  .problem{background:var(--ink-2);border:1px solid #2a3038;border-radius:var(--radius);padding:20px 18px;}
-  .problem h3{font-size:1rem;margin:8px 0 6px;color:#fff;}
-  .problem p{color:var(--text-dim);font-size:.9rem;margin:0;}
-  .pipeline{counter-reset:phase;}
-  .phase{display:grid;grid-template-columns:56px 1fr;gap:18px;padding:16px 0;border-bottom:1px solid #262c33;}
-  .phase:last-child{border-bottom:none;}
-  .phase .num{counter-increment:phase;font-family:'Fraunces',serif;font-size:1.6rem;color:var(--text-dim);}
-  .phase .num::before{content:counter(phase,decimal-leading-zero);}
-  .phase h3{color:#fff;font-size:1rem;}
-  .phase p{color:var(--text-dim);margin:.2em 0 0;font-size:.9rem;}
-  .note-box{background:var(--ink-2);border:1px solid #2a3038;border-radius:var(--radius);padding:18px 20px;font-size:.88rem;color:var(--text-dim);}
-  .note-box strong{color:var(--text);}
+.tip{display:flex;gap:12px;background:#FFF8E6;border:1px solid #F3DDA0;border-radius:12px;padding:13px 15px;font-size:14px;color:#6B4E00;margin-bottom:18px}
+.tip svg{width:22px;height:22px;color:#C98200;flex:none;margin-top:1px}
+.tip strong{color:#523B00}
+.aviso{background:var(--brasa-suave);border:1px solid #F3C7B5;border-radius:12px;padding:13px 15px;font-size:14px;color:var(--aviso);margin-bottom:16px}
+.okbox{background:var(--forjado-suave);border:1px solid #A9DCCF;border-radius:12px;padding:13px 15px;font-size:14px;color:#0B5A4E;margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 
-  footer{padding:36px 0 60px;color:var(--text-dim);font-size:.85rem;}
-  footer a.back{color:var(--scan);text-decoration:none;font-family:'IBM Plex Mono',monospace;}
-  footer a.back:hover{text-decoration:underline;}
+/* Inicio */
+.hero{background:var(--tinta);color:#EAF1F7;border-radius:22px;padding:40px 36px;position:relative;overflow:hidden;margin-bottom:26px;box-shadow:var(--sombra-alta)}
+.hero::before{content:"";position:absolute;right:-80px;top:-80px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(228,87,46,.55),transparent 65%)}
+.hero::after{content:"";position:absolute;left:30%;bottom:-140px;width:420px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(14,140,122,.35),transparent 65%)}
+.hero>*{position:relative;z-index:1}
+@media(max-width:600px){.hero{padding:28px 20px;border-radius:18px}}
+.eyebrow{font:600 11.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:#8FA7BE;margin:0 0 14px}
+.hero h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,5.4vw,58px);line-height:.98;letter-spacing:-.035em;margin:0 0 16px;max-width:17ch}
+.hero h1 em{font-style:normal;color:var(--brasa)}
+.hero p.lede{max-width:62ch;font-size:18px;color:#C3D3E2;margin:0 0 24px}
+.hero .actions .btn-ghost{background:transparent;color:#fff;border-color:#4A6787}
+.hero .actions .btn-ghost:hover{border-color:#fff}
+.draft{margin-top:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14.5px}
+.sec-title{font-family:var(--display);font-weight:800;font-size:24px;letter-spacing:-.02em;margin:34px 0 6px}
+.sec-sub{color:var(--gris);margin:0 0 16px}
+.journey{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.jstop{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:16px;position:relative}
+.jstop .ji{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--c);margin-bottom:10px}
+.jstop .ji svg{width:20px;height:20px}
+.jstop b{display:block;font-size:15px;margin-bottom:2px}
+.jstop span{display:block;font-size:13px;color:var(--gris);line-height:1.45}
+.jstop .jn{position:absolute;top:12px;right:14px;font:700 12px var(--mono);color:var(--acero-claro)}
+@media(max-width:900px){.journey{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.journey{grid-template-columns:1fr}}
 
-  @media (max-width:900px){ .tool-grid{grid-template-columns:1fr;} .problems{grid-template-columns:1fr;} }
-</style>
-</head>
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.part{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--linea);border-radius:12px;padding:12px 14px}
+.part .pi{width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c);display:grid;place-items:center;flex:none}
+.part b{display:block;font-size:14.5px}
+.part span{display:block;font-size:12.8px;color:var(--gris);line-height:1.4}
+
+.examples{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.excard{background:#fff;border:1px solid var(--linea);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--sombra);position:relative;overflow:hidden;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.excard:hover{transform:translateY(-3px);box-shadow:var(--sombra-alta)}
+.excard::before{content:"";position:absolute;left:0;top:0;right:0;height:5px;background:var(--c)}
+.excard .emo{font-size:32px;line-height:1}
+.excard .area{font:700 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--acero-claro)}
+.excard b{font-family:var(--display);font-size:18px;letter-spacing:-.01em;line-height:1.15}
+.excard p{margin:0;font-size:13.5px;color:var(--gris);flex:1}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff);border-radius:999px;padding:3px 9px;align-self:flex-start}
+
+/* Clave */
+.keyrow{display:flex;gap:8px}
+.keyrow input{flex:1;font-family:var(--mono);font-size:14px}
+.eye{width:46px;flex:none;border:1.5px solid var(--linea);background:#fff;border-radius:10px;color:var(--acero);display:grid;place-items:center}
+.light{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:var(--papel);margin-top:14px;font-size:14.5px;font-weight:600}
+.light .bulbo{width:14px;height:14px;border-radius:50%;background:#B8C5D3;box-shadow:0 0 0 4px rgba(184,197,211,.3);flex:none}
+.light[data-s="ok"] .bulbo{background:#16A34A;box-shadow:0 0 0 4px rgba(22,163,74,.22)}
+.light[data-s="err"] .bulbo{background:var(--brasa);box-shadow:0 0 0 4px rgba(228,87,46,.22)}
+.light[data-s="wait"] .bulbo{background:#F59E0B;box-shadow:0 0 0 4px rgba(245,158,11,.25)}
+.olsteps{list-style:none;padding:0;margin:0;counter-reset:o;display:flex;flex-direction:column;gap:12px}
+.olsteps li{counter-increment:o;display:flex;gap:12px;font-size:14.5px;align-items:flex-start}
+.olsteps li::before{content:counter(o);width:28px;height:28px;border-radius:50%;background:var(--brasa-suave);color:var(--brasa);font:700 13px var(--mono);display:grid;place-items:center;flex:none}
+
+/* Acordeones */
+.acc{background:#fff;border:1px solid var(--linea);border-radius:var(--r);margin-bottom:12px;box-shadow:var(--sombra);overflow:hidden}
+.acc>summary{list-style:none;cursor:pointer;padding:15px 18px;display:flex;align-items:center;gap:12px}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary .ai{width:36px;height:36px;border-radius:10px;background:var(--papel);color:var(--acero);display:grid;place-items:center;flex:none}
+.acc[open]>summary .ai{background:var(--tinta);color:#fff}
+.acc>summary b{font-family:var(--display);font-size:17px;display:block}
+.acc>summary small{display:block;color:var(--gris);font-size:13px}
+.acc>summary .chev{margin-left:auto;transition:transform .2s;color:var(--acero-claro)}
+.acc[open]>summary .chev{transform:rotate(180deg)}
+.acc .inner{padding:4px 18px 18px;border-top:1px solid var(--linea-2)}
+.acc .inner>*:first-child{margin-top:14px}
+.prompt-ta{font-family:var(--mono);font-size:12.3px;min-height:130px;background:#FBFDFE}
+
+/* Resumen lateral */
+.sum h3{margin-bottom:10px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.stat{background:var(--papel);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font:800 24px var(--display);letter-spacing:-.02em;line-height:1.1}
+.stat span{font-size:12.3px;color:var(--gris)}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.checks li{display:flex;gap:9px;align-items:center;color:var(--gris)}
+.checks li .ck{width:20px;height:20px;border-radius:50%;border:2px solid var(--linea);display:grid;place-items:center;flex:none}
+.checks li.on{color:var(--tinta)}
+.checks li.on .ck{background:var(--forjado);border-color:var(--forjado);color:#fff}
+.checks li .ck svg{width:12px;height:12px}
+.docname{margin-top:14px;padding:11px 13px;border-radius:11px;background:var(--tinta);color:#C3D3E2;font-size:13.5px}
+.docname b{color:#fff}
+
+/* Generación */
+.agents{display:flex;flex-direction:column;gap:10px}
+.agent{background:#fff;border:1px solid var(--linea);border-radius:var(--r);box-shadow:var(--sombra);overflow:hidden;transition:border-color .2s}
+.agent-h{display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer}
+.agent .ai{width:42px;height:42px;border-radius:12px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c);display:grid;place-items:center;flex:none;transition:all .2s}
+.agent .ai svg{width:20px;height:20px}
+.agent-t{flex:1;min-width:0}
+.agent-t b{display:block;font-family:var(--display);font-size:16.5px}
+.agent-t span{display:block;font-size:13px;color:var(--gris)}
+.pill{font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 10px;background:var(--linea-2);color:var(--gris);white-space:nowrap}
+.agent[data-s="run"]{border-color:#F59E0B}
+.agent[data-s="run"] .ai{background:var(--c);color:#fff;animation:pulse 1s infinite alternate}
+.agent[data-s="run"] .pill{background:#FFF1D6;color:#8A5A00}
+.agent[data-s="ok"] .ai{background:var(--c);color:#fff}
+.agent[data-s="ok"] .pill{background:var(--forjado-suave);color:var(--forjado)}
+.agent[data-s="err"]{border-color:var(--brasa)}
+.agent[data-s="err"] .pill{background:var(--brasa-suave);color:var(--brasa)}
+.agent-b{display:none;padding:4px 18px 16px 72px;font-size:14px;border-top:1px solid var(--linea-2);background:#FBFDFE}
+.agent.open .agent-b{display:block}
+@media(max-width:600px){.agent-b{padding-left:18px}}
+@keyframes pulse{from{transform:scale(1);box-shadow:0 0 0 0 rgba(228,87,46,.5)}to{transform:scale(1.06);box-shadow:0 0 0 10px rgba(228,87,46,0)}}
+.forging{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:14px;background:var(--tinta);color:#fff;margin-bottom:16px}
+.forging .spark{width:44px;height:44px;border-radius:12px;background:var(--brasa);display:grid;place-items:center;flex:none;animation:pulse 1s infinite alternate}
+.forging.done .spark{background:var(--forjado);animation:none}
+.forging.err .spark{animation:none}
+.forging b{font-family:var(--display);font-size:18px;display:block}
+.forging span{font-size:14px;color:#C3D3E2}
+.mini-list{margin:10px 0 0;padding:0;list-style:none}
+.mini-list li{padding:5px 0;border-bottom:1px solid var(--linea-2)}
+.mini-list li:last-child{border-bottom:0}
+.code{display:inline-block;font:700 11px var(--mono);border-radius:5px;padding:1px 6px;margin-right:6px;background:var(--linea-2);color:var(--acero)}
+
+/* Guía */
+.res-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.res-head h2{font-family:var(--display);font-weight:800;font-size:clamp(24px,3vw,32px);letter-spacing:-.02em;margin:0;flex:1;min-width:240px;line-height:1.1}
+.doc{background:#fff;border:1px solid var(--linea);border-radius:18px;box-shadow:var(--sombra-alta);padding:40px 44px;max-width:900px;margin:0 auto}
+@media(max-width:700px){.doc{padding:22px 16px}}
+.doc-h{border-bottom:3px solid var(--tinta);padding-bottom:18px;margin-bottom:26px}
+.doc-kind{font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--brasa);margin:0 0 6px}
+.doc-h h1{font-family:var(--display);font-weight:800;font-size:clamp(26px,3.4vw,36px);letter-spacing:-.025em;line-height:1.05;margin:0 0 12px}
+.meta{display:flex;flex-wrap:wrap;gap:6px}
+.meta span{font-size:12.8px;font-weight:600;background:var(--papel);color:var(--acero);border-radius:999px;padding:4px 11px}
+.dsec{margin-bottom:28px}
+.dsec h2{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:-.01em;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+.dsec h2 .num{width:28px;height:28px;border-radius:8px;background:var(--tinta);color:#fff;font:700 13px var(--mono);display:grid;place-items:center;flex:none}
+.dsec p{margin:0 0 10px;max-width:75ch}
+.sublab{font-size:13px;font-weight:700;color:var(--acero-claro);margin:14px 0 6px}
+.row{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--linea-2);font-size:14.5px;align-items:flex-start}
+.row:last-child{border-bottom:0}
+.row .code{margin-top:2px;flex:none}
+.code.cg{background:#E6F0FA;color:var(--c-ctx)}
+.code.ce{background:#EEEAFB;color:var(--c-comp)}
+.code.bl{background:var(--forjado-suave);color:var(--forjado)}
+.code.tm{background:var(--tinta);color:#fff}
+.row .hrs{margin-left:auto;font-size:12.5px;color:var(--gris);white-space:nowrap}
+.blk{font-weight:700;margin:16px 0 4px;display:flex;gap:8px;align-items:baseline}
+.blk small{font-weight:500;color:var(--gris)}
+.tbl-wrap{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{background:var(--tinta);color:#fff;text-align:left;padding:9px 11px;font-size:12.5px;font-weight:700}
+table.t td{padding:9px 11px;border-bottom:1px solid var(--linea-2);vertical-align:top}
+table.t tr:nth-child(even) td{background:#FAFCFE}
+.peso{font-weight:800;color:var(--brasa);white-space:nowrap}
+.note{margin-top:12px;padding:11px 14px;background:var(--papel);border-left:4px solid var(--forjado);border-radius:8px;font-size:14px}
+.demo-flag{background:#FFF8E6;border:1px solid #F3DDA0;color:#6B4E00;border-radius:12px;padding:11px 15px;font-size:14px;margin:0 auto 16px;max-width:900px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.demo-flag svg{color:#C98200}
+
+/* Navegación inferior */
+.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:35;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--linea)}
+.bn-in{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.bn-hint{flex:1;text-align:center;font-size:14px;color:var(--gris)}
+.bn-hint b{color:var(--tinta)}
+@media(max-width:600px){.bn-hint{display:none}.bn-in{justify-content:space-between}}
+
+/* Modal */
+.modal{position:fixed;inset:0;z-index:60;background:rgba(15,34,55,.55);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow:auto}
+.modal.on{display:flex}
+.modal-box{background:#fff;border-radius:18px;max-width:760px;width:100%;box-shadow:var(--sombra-alta);overflow:hidden}
+.modal-head{display:flex;align-items:center;gap:12px;padding:16px 20px;background:var(--tinta);color:#fff}
+.modal-head h2{font-family:var(--display);font-size:22px;margin:0;flex:1}
+.modal-head button{background:transparent;border:1px solid #4A6787;color:#fff;border-radius:9px;padding:6px 10px}
+.modal-body{padding:18px 20px 22px}
+.glos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:600px){.glos{grid-template-columns:1fr}}
+.glos div{background:var(--papel);border-radius:12px;padding:12px 14px}
+.glos b{display:block;font-family:var(--display);font-size:16px;margin-bottom:2px}
+.glos span{font-size:13.8px;color:var(--acero)}
+.hist{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--linea);border-radius:12px;margin-bottom:8px}
+.hist-t{flex:1;min-width:0;cursor:pointer}
+.hist-t b{display:block;font-size:15px}
+.hist-t span{font-size:12.8px;color:var(--gris)}
+.hist:hover{border-color:var(--acero-claro)}
+.iconbtn{width:34px;height:34px;border-radius:9px;border:1.5px solid var(--linea);background:#fff;color:var(--acero);display:grid;place-items:center;padding:0}
+.iconbtn:hover{border-color:var(--brasa);color:var(--brasa)}
+.empty{text-align:center;color:var(--gris);padding:30px 10px}
+
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--tinta);color:#fff;padding:11px 18px;border-radius:12px;font-size:14.5px;font-weight:600;opacity:0;pointer-events:none;transition:all .25s;z-index:70;max-width:90vw;text-align:center;box-shadow:var(--sombra-alta)}
+.toast.on{opacity:1;transform:translateX(-50%)}
+footer{max-width:1180px;margin:0 auto;padding:0 16px 30px;font-size:13px;color:#6E8299}
+footer hr{border:0;border-top:1px solid var(--linea);margin:0 0 14px}
+
+@media print{
+  body{background:#fff;padding:0}
+  .topbar,.bottomnav,.res-head,.demo-flag,.okbox,footer,.toast,.modal{display:none!important}
+  main{padding:0;max-width:none}
+  .screen{display:none!important}
+  
+  .doc{box-shadow:none;border:0;padding:0;max-width:none}
+  .dsec{break-inside:avoid-page}
+  table.t th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+/* ══ v2 ══ */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:640px){.grid3{grid-template-columns:1fr}}
+.feats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:960px){.feats{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.feats{grid-template-columns:1fr}}
+.feat{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:16px;border-top:4px solid var(--c)}
+.feat .pi{width:38px;height:38px;border-radius:11px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c);display:grid;place-items:center;margin-bottom:10px}
+.feat b{display:block;font-family:var(--display);font-size:17px;margin-bottom:3px}
+.feat span{display:block;font-size:13.5px;color:var(--gris);line-height:1.45}
+.importbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--tinta);color:#EAF1F7;border-radius:var(--r);padding:14px 16px;margin-bottom:18px}
+.importbar .pi{width:40px;height:40px;border-radius:11px;background:var(--brasa);display:grid;place-items:center;flex:none}
+.importbar b{display:block;font-size:15px}
+.importbar span{display:block;font-size:13.3px;color:#A9C0D4}
+.importbar .btn-dark{background:#fff;color:var(--tinta)}
+.importbar .btn-dark:hover{background:#EAF1F7}
+.inacc{border-top:1px solid var(--linea-2);margin-top:4px;padding-top:12px}
+.inacc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--acero)}
+.inacc>summary::-webkit-details-marker{display:none}
+.inacc>summary .chev{margin-left:auto;transition:transform .2s;color:var(--acero-claro)}
+.inacc[open]>summary .chev{transform:rotate(180deg)}
+.rec{display:inline-block;font:700 11px var(--texto);background:var(--forjado-suave);color:var(--forjado);border-radius:999px;padding:2px 8px;vertical-align:2px;margin-left:4px}
+.checkgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:560px){.checkgrid{grid-template-columns:1fr}}
+.checkgrid label{display:flex;gap:9px;align-items:center;margin:0;padding:9px 11px;border-radius:10px;background:var(--papel);font-weight:500;color:var(--tinta);cursor:pointer;font-size:14px}
+.checkgrid input{width:18px;height:18px;accent-color:var(--forjado);margin:0}
+.checkgrid label:has(input:checked){background:var(--forjado-suave)}
+.drop{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border:2px dashed var(--linea);border-radius:14px;padding:24px;cursor:pointer;color:var(--acero);margin:0;font-weight:500}
+.drop svg{width:30px;height:30px;color:var(--brasa)}
+.drop b{font-size:15px;color:var(--tinta)}
+.drop span{font-size:13px;color:var(--gris)}
+.drop.over,.drop:hover{border-color:var(--brasa);background:var(--brasa-suave)}
+
+
+
+/* selector de idioma (65-i18n) */
+.tb-lang{display:flex;align-items:center}.tb-sel{background:transparent;border:1px solid #3E5C7D;color:#C9D8E6;border-radius:9px;padding:6px 8px;font:600 13px var(--texto);cursor:pointer;max-width:120px}.tb-sel:hover{border-color:var(--brasa);color:#fff}.tb-sel:focus-visible{outline:2px solid var(--brasa);outline-offset:2px}.tb-sel option{color:#0F2237;background:#fff}
+/* ══ Estilos propios de la app (se añaden a forja-base.css). Prefijo fa- para no chocar con clases de Forja ══ */
+.logo .anv{background:linear-gradient(135deg,var(--brasa),#C98200)}
+.hero{padding:44px 38px 30px}.hero h1{max-width:20ch}.fa-inicio{margin:14px 0 0;font-size:14px;color:#C3D3E2}.fa-inicio:empty{display:none}.fa-inicio b{color:#fff}
+/* autores con ORCID */
+.fa-autores{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:24px;padding-top:20px;border-top:1px solid rgba(255,255,255,.14)}.fa-autores-cap{font:600 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:#8FA7BE;width:100%;margin-bottom:-4px}
+.fa-autor{display:flex;gap:11px;align-items:center}.fa-autor b{display:block;color:#fff;font:700 16px var(--display)}.fa-autor small{display:block;color:#9DB6CD;font-size:12.5px;max-width:34ch}.fa-av{width:44px;height:44px;border-radius:14px;background:var(--c);color:#fff;display:grid;place-items:center;font:800 15px var(--display);flex:none;box-shadow:0 10px 20px -12px var(--c)}.fa-x{font:300 26px var(--display);color:#5D7C9B}
+.fa-orcid{display:block;margin-top:2px;font:600 11.5px var(--mono);letter-spacing:.02em;color:#7FD6C4!important;text-decoration:none}.fa-orcid:hover{text-decoration:underline}.fa-idea{width:100%;margin:2px 0 0;font-size:13px;color:#9DB6CD;max-width:72ch}
+/* zonas «dónde va cada cosa» */
+.zonas{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:760px){.zonas{grid-template-columns:1fr}}.zona{border-radius:16px;padding:14px 16px;border:2px solid}.zona.l{border-color:#9FD9C4;background:var(--forjado-suave)}.zona.n{border-color:#E9C46A;background:#FFF8E6}.zona h4{margin:0 0 6px;font-family:var(--display);font-size:18px}.zona ul{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
+.sec-title+.zonas,.sec-title+.journey{margin-top:14px}
+/* formularios y utilidades */
+.field input[type=text],.field input[type=number],.field select,.field textarea{width:100%;padding:10px 12px;border:1.5px solid var(--linea);border-radius:10px;font:15px var(--texto);background:#fff;color:var(--tinta)}.field textarea{line-height:1.55;resize:vertical}.field label{display:block;font:700 13px var(--texto);color:var(--acero);margin-bottom:5px}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--brasa);box-shadow:0 0 0 3px rgba(228,87,46,.18)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.grid3,.grid2{grid-template-columns:1fr}}
+.card .actions{margin-top:12px}.card h3{margin-top:0}.fa-chk{display:flex;gap:8px;align-items:center;font:500 14.5px var(--texto);cursor:pointer}
+.fa-chip{display:inline-block;font:700 11.5px var(--texto);border-radius:999px;padding:3px 10px;background:var(--linea-2);color:var(--acero)}.fa-chip.ok{background:var(--forjado-suave);color:#0B5A4E}.fa-chip.aviso{background:#FFF1D6;color:#7A4B00}.fa-chip.error{background:var(--brasa-suave);color:var(--aviso)}
+.fa-pre{white-space:pre-wrap;font:12.5px/1.5 var(--mono);background:#0B1C2E;color:#D6E4F0;border-radius:12px;padding:12px;max-height:300px;overflow:auto}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--linea);border-top-color:var(--brasa);border-radius:50%;animation:fa-s .8s linear infinite;vertical-align:-2px}@keyframes fa-s{to{transform:rotate(360deg)}}
+.fa-foot{max-width:1180px;margin:10px auto 0;padding:0 16px 110px}.fa-foot hr{border:0;border-top:1px solid var(--linea);margin:0 0 16px}.fa-foot p{margin:0;font-size:12.8px;color:#6E8299;max-width:76ch;line-height:1.55}
+.glos div{display:block;margin-bottom:12px}.glos b{display:block}
+table{border-collapse:collapse;width:100%;font-size:13.8px}th{background:var(--papel);color:var(--acero);font:700 11px var(--mono);letter-spacing:.07em;text-transform:uppercase;text-align:left}td,th{padding:10px 12px;border-bottom:1px solid var(--linea-2);vertical-align:top}.table-wrap{overflow-x:auto}
+/* barra superior con muchos pasos: solo el actual lleva nombre (evita desbordes) */
+.tb-in{gap:10px}.stepper{min-width:0;flex:1 1 auto;justify-content:center;gap:2px}.sdot:not([data-state="now"]) .lbl{display:none}.sdot{padding-left:4px;padding-right:4px}.sline{min-width:8px;flex:0 1 22px}.logo,.tb-tools{flex:none}
+@media(max-width:900px){.tb-btn .lbl{display:none}}@media(max-width:720px){.hero{padding:28px 20px 24px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* propio de la app */
+[hidden]{display:none!important}
+.pd-drop{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px dashed var(--acero-claro);border-radius:14px;padding:30px 16px;text-align:center;cursor:pointer;margin-bottom:14px}.pd-drop:hover,.pd-drop.over,.pd-drop:focus-within{border-color:var(--brasa);background:var(--brasa-suave)}.pd-drop svg{width:30px;height:30px;color:var(--brasa)}.pd-drop b{font:700 18px var(--display);color:var(--tinta)}.pd-drop span{font-weight:500;color:var(--gris)}.pd-file{position:absolute;opacity:0;width:1px;height:1px}
+#fileChip{margin:0 0 14px;overflow-wrap:anywhere}#fileChip[hidden]{display:none}.fa-chk{margin-bottom:8px}
+.pd-log{font:13px/1.7 var(--mono);max-height:300px;overflow:auto;margin-top:8px;overflow-wrap:anywhere}.pd-log .ok{color:var(--forjado)}.pd-log .warn{color:var(--aviso)}
+.pd-stats{grid-template-columns:repeat(4,1fr)}.pd-stats .stat{background:#fff;border:1px solid var(--linea)}@media(max-width:640px){.pd-stats{grid-template-columns:1fr 1fr}}.pd-md{max-height:560px;margin-top:14px;overflow-wrap:anywhere}</style></head>
 <body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></symbol>
+  <symbol id="i-quiz" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/></symbol>
+  <symbol id="i-cards" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4M5 17v4M3 19h4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
+  <symbol id="i-form" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></symbol>
+</svg>
 
-<header class="hero">
-  <div class="wrap">
-    <span class="eyebrow">100% en el navegador · nada sale de tu equipo</span>
-    <h1>PDF a Markdown, sin Colab, sin subir el documento a ningún sitio</h1>
-    <p class="lead">Estructura por jerarquía real, tablas reconstruidas por alineación de columnas y OCR de páginas con imágenes — todo con PDF.js y Tesseract.js corriendo en esta misma pestaña de Chrome.</p>
-    <div class="badge-row">
-      <span class="badge">PDF.js</span>
-      <span class="badge">Tesseract.js</span>
-      <span class="badge">sin backend</span>
-      <span class="badge">sin subida de ficheros</span>
-    </div>
+<div class="topbar">
+  <div class="tb-in">
+    <button class="logo" id="goHome" type="button" aria-label="Inicio" data-i18n-attr="aria-label:Inicio"><span class="anv"><svg class="i"><use href="#i-doc"/></svg></span><span>Conversor PDF → Markdown</span></button>
+    <nav class="stepper" id="stepper" aria-label="Pasos" data-i18n-attr="aria-label:Pasos"></nav>
+    <div class="tb-tools"><div class="tb-lang" id="langBox"><select id="selLang" class="tb-sel" aria-label="Idioma" data-i18n-attr="aria-label:Idioma"></select></div><button class="tb-btn" id="btnHelp" type="button"><svg class="i"><use href="#i-help"/></svg><span class="lbl" data-i18n="Ayuda">Ayuda</span></button></div>
   </div>
-</header>
+  <div class="progress"><span id="progBar"></span></div>
+</div>
 
-<section id="tool">
-  <div class="wrap">
-    <div class="tool-grid">
+<main id="app">
+<section class="screen" data-step="0"><div class="hero"><p class="eyebrow" data-i18n="hero.eyebrow">Conversión de documentos en tu navegador · Universidad Miguel Hernández de Elche</p><h1 data-i18n="hero.h1">De PDF a Markdown, <em>sin subir el documento</em></h1><p class="lede" data-i18n="hero.lede">Recupera los encabezados por su tamaño de letra, reconstruye las tablas por la alineación de sus columnas y lee con OCR las páginas escaneadas.</p>
+<div class="actions"><button class="btn btn-primary btn-big" id="btnStart" type="button"><svg class="i"><use href="#i-play"></use></svg><span data-i18n="Empezar">Empezar</span></button><button class="btn btn-ghost btn-big" id="btnEjemplo" type="button"><svg class="i"><use href="#i-eye"></use></svg><span data-i18n="Ver un ejemplo">Ver un ejemplo</span></button></div><p class="fa-inicio" id="inicioProj"></p>
+<div class="fa-autores" data-noi18n=""><span class="fa-autores-cap" data-i18n="Realizada por">Realizada por</span>
+<div class="fa-autor"><span class="fa-av" style="--c:#E4572E">FB</span><div><b>Fernando Borrás Rocher</b><small>Universidad Miguel Hernández de Elche</small><a class="fa-orcid" href="https://orcid.org/0000-0002-5519-4573" rel="noopener" target="_blank">ORCID 0000-0002-5519-4573</a></div></div>
+</div>
+</div><h2 class="sec-title" data-i18n="Cómo funciona">Cómo funciona</h2><div class="journey" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))"><div class="jstop" style="--c:#6B4FD8"><span class="jn">1</span><div class="ji"><svg class="i"><use href="#i-upload"></use></svg></div><b data-i18n="Eliges el PDF">Eliges el PDF</b><span data-i18n="Se abre en esta misma pestaña, sin subirlo.">Se abre en esta misma pestaña, sin subirlo.</span></div><div class="jstop" style="--c:#1F6FB2"><span class="jn">2</span><div class="ji"><svg class="i"><use href="#i-grid"></use></svg></div><b data-i18n="Estructura y tablas">Estructura y tablas</b><span data-i18n="h.5b3906d">Los encabezados salen del tamaño de letra; las tablas, de la alineación.</span></div><div class="jstop" style="--c:#E4572E"><span class="jn">3</span><div class="ji"><svg class="i"><use href="#i-eye"></use></svg></div><b data-i18n="OCR donde hace falta">OCR donde hace falta</b><span data-i18n="Solo en las páginas con poco texto.">Solo en las páginas con poco texto.</span></div><div class="jstop" style="--c:#0E8C7A"><span class="jn">4</span><div class="ji"><svg class="i"><use href="#i-download"></use></svg></div><b data-i18n="Revisas y descargas">Revisas y descargas</b><span data-i18n="Markdown listo para notas, extracción o RAG.">Markdown listo para notas, extracción o RAG.</span></div></div><h2 class="sec-title" data-i18n="Dónde va cada cosa">Dónde va cada cosa</h2><div class="zonas"><div class="zona l"><h4 data-i18n="Siempre en tu ordenador">Siempre en tu ordenador</h4><ul><li data-i18n="El PDF completo">El PDF completo</li><li data-i18n="El texto, las tablas y el OCR">El texto, las tablas y el OCR</li><li data-i18n="El Markdown, guardado en este navegador">El Markdown, guardado en este navegador</li></ul></div><div class="zona n"><h4 data-i18n="Lo que se descarga de internet">Lo que se descarga de internet</h4><ul><li data-i18n="PDF.js y Tesseract.js, de cdnjs o jsDelivr">PDF.js y Tesseract.js, de cdnjs o jsDelivr</li><li data-i18n="Los datos de idioma del OCR, solo si hace falta">Los datos de idioma del OCR, solo si hace falta</li><li data-i18n="Tu documento no se envía a ningún sitio">Tu documento no se envía a ningún sitio</li></ul></div></div></section>
+<section class="screen" data-step="1"><header class="sh" style="--c:#6B4FD8"><div class="sh-ico"><svg class="i"><use href="#i-upload"></use></svg></div><div><p class="sh-step" data-i18n="Paso 1 de 2">Paso 1 de 2</p><h2 data-i18n="Tu documento">Tu documento</h2><p class="sh-lede" data-i18n="h.a2ebbd4">Elige el PDF y qué quieres recuperar. Todo el proceso ocurre en tu navegador.</p></div></header>
+<div class="cols"><div class="card">
+<label class="pd-drop" id="dropzone" tabindex="0"><svg class="i"><use href="#i-upload"></use></svg><b data-i18n="Suelta un PDF aquí">Suelta un PDF aquí</b><span data-i18n="o haz clic para elegirlo desde tu equipo">o haz clic para elegirlo desde tu equipo</span><input accept="application/pdf,.pdf" class="pd-file" id="fileInput" type="file"/></label>
+<p class="fa-chip ok" hidden="" id="fileChip"></p>
+<div class="field"><label data-i18n="Título del documento" for="titleOverride">Título del documento</label><input data-i18n-attr="placeholder:Vacío = detección automática" id="titleOverride" placeholder="Vacío = detección automática" type="text"/></div>
+<div class="field"><label data-i18n="Idioma del OCR" for="ocrLang">Idioma del OCR</label><select id="ocrLang"><option data-i18n="Español" value="spa">Español</option><option data-i18n="Inglés" value="eng">Inglés</option><option data-i18n="Portugués" value="por">Portugués</option><option data-i18n="Español + inglés" value="spa+eng">Español + inglés</option></select></div>
+<label class="fa-chk"><input checked="" id="recoverTables" type="checkbox"/> <span data-i18n="Reconstruir tablas por alineación de columnas">Reconstruir tablas por alineación de columnas</span></label>
+<label class="fa-chk"><input checked="" id="useOcr" type="checkbox"/> <span data-i18n="Leer con OCR las páginas con poco texto">Leer con OCR las páginas con poco texto</span></label>
+<div class="actions"><button class="btn btn-primary" disabled="" id="convertBtn" type="button"><svg class="i"><use href="#i-refresh"></use></svg><span data-i18n="Convertir a Markdown">Convertir a Markdown</span></button></div></div>
+<aside class="card"><h3 data-i18n="Registro">Registro</h3><div aria-live="polite" class="pd-log" id="log" role="status"></div></aside></div></section>
+<section class="screen" data-step="2"><header class="sh" style="--c:#0E8C7A"><div class="sh-ico"><svg class="i"><use href="#i-doc"></use></svg></div><div><p class="sh-step" data-i18n="Paso 2 de 2">Paso 2 de 2</p><h2>Markdown</h2><p class="sh-lede" data-i18n="h.27fd3cc">Revisa las tablas y el texto leído por OCR contra el original antes de usarlo.</p></div></header>
+<div class="card" id="mdVacio"><p class="empty" data-i18n="Aún no hay Markdown. Convierte un PDF en el paso anterior.">Aún no hay Markdown. Convierte un PDF en el paso anterior.</p></div>
+<div hidden="" id="mdCaja"><div class="stats pd-stats" id="stats"></div><div class="card"><h3 id="mdNombre"></h3><div class="actions"><button class="btn btn-primary" id="downloadBtn" type="button"><svg class="i"><use href="#i-download"></use></svg><span data-i18n="Descargar .md">Descargar .md</span></button><button class="btn btn-ghost" id="copyBtn" type="button"><svg class="i"><use href="#i-copy"></use></svg><span data-i18n="Copiar">Copiar</span></button></div><pre class="fa-pre pd-md" id="preview"></pre></div></div></section>
+</main>
+<footer class="fa-foot"><hr><p><b>Conversor PDF → Markdown</b> · Fernando Borrás Rocher · Universidad Miguel Hernández de Elche. <span data-i18n="f.pie">El PDF no sale de tu navegador. Revisa siempre las tablas y el texto leído por OCR contra el original.</span></p><p style="margin-top:8px"><a href="https://doi.org/10.5281/zenodo.21476604" target="_blank" rel="noopener">DOI 10.5281/zenodo.21476604</a> · <a href="https://fborrasumh.github.io/ia/" target="_blank" rel="noopener" data-i18n="f.cat">Catálogo de apps</a> · <span data-i18n="f.mit">Licencia MIT</span></p></footer>
+<div class="bottomnav"><div class="bn-in"><button class="btn btn-ghost" id="navBack" type="button"><svg class="i"><use href="#i-left"/></svg><span data-i18n="Atrás">Atrás</span></button><div class="bn-hint" id="navHint"></div><button class="btn btn-primary" id="navNext" type="button"><span id="navNextTxt">Siguiente</span><svg class="i"><use href="#i-right"/></svg></button></div></div>
 
-      <div class="panel">
-        <div class="drop" id="dropzone">
-          <strong>Suelta un PDF aquí</strong>
-          <p>o haz clic para elegirlo desde tu equipo</p>
-          <input type="file" id="fileInput" accept="application/pdf" style="display:none">
-        </div>
-        <div class="file-chip" id="fileChip"></div>
 
-        <div class="field">
-          <label>Título del documento</label>
-          <input type="text" id="titleOverride" placeholder="Vacío = detección automática">
-        </div>
+<div class="modal" id="mHelp" role="dialog" aria-modal="true" aria-labelledby="mHelpT"><div class="modal-box"><div class="modal-head"><h2 id="mHelpT" data-i18n="Ayuda">Ayuda</h2><button type="button" data-close data-i18n="Cerrar">Cerrar</button></div><div class="modal-body"><div class="glos" id="glos"></div></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-        <div class="field">
-          <label>Idioma del OCR</label>
-          <select id="ocrLang">
-            <option value="spa">Español</option>
-            <option value="eng">Inglés</option>
-            <option value="spa+eng">Español + inglés</option>
-          </select>
-        </div>
+<script>const APP="conversor_pdf_markdown";const APP_NAME="Conversor PDF \u2192 Markdown";const LOGO_ICON="doc";const LANGS_ON=["es", "en", "pt"];
+"use strict";
+/* ── utilidades comunes (todas las apps Forja) ──────────────────────────────
+   Requiere que la app defina antes:  const APP = 'miapp';  (prefijo de almacenamiento)  */
+const $ = id => document.getElementById(id), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ico = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uid = (p = '') => p + Math.random().toString(36).slice(2, 8);
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const wc = s => (String(s || '').trim().match(/[\p{L}\p{N}]+/gu) || []).length;
+const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+const nf = n => Math.round(n).toLocaleString(typeof locale === 'function' ? locale() : 'es-ES');
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const slug = s => norm(s).replace(/ /g, '_').slice(0, 40) || 'x';
+function toast(m, ms = 4200) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), ms); }
+function dl(nombre, contenido, tipo) { const b = contenido instanceof Blob ? contenido : new Blob([contenido], {type: tipo}); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2500); }
 
-        <div class="check-row">
-          <input type="checkbox" id="recoverTables" checked>
-          <label for="recoverTables">Reconstruir tablas
-            <span class="hint">Por alineación de columnas del texto</span>
-          </label>
-        </div>
-        <div class="check-row">
-          <input type="checkbox" id="useOcr" checked>
-          <label for="useOcr">Leer con OCR las páginas con poco texto
-            <span class="hint">Solo se activa página a página, cuando hace falta</span>
-          </label>
-        </div>
-
-        <button class="btn primary" id="convertBtn" disabled>Convertir a Markdown</button>
-      </div>
-
-      <div class="output">
-        <div class="log" id="log">
-          <div>Esperando un PDF…</div>
-        </div>
-        <div class="stats" id="stats" style="display:none;">
-          <div class="stat"><b id="statChars">–</b>caracteres</div>
-          <div class="stat"><b id="statPages">–</b>páginas</div>
-          <div class="stat"><b id="statTables">–</b>tablas</div>
-          <div class="stat"><b id="statOcr">–</b>páginas con OCR</div>
-        </div>
-        <div class="preview-head">
-          <h3>Markdown</h3>
-          <div class="preview-actions" id="previewActions" style="display:none;">
-            <button class="btn ghost" id="copyBtn">Copiar</button>
-            <button class="btn ghost" id="downloadBtn">Descargar .md</button>
-          </div>
-        </div>
-        <div id="previewWrap">
-          <div class="empty-hint">El Markdown aparecerá aquí en cuanto conviertas un PDF.</div>
-        </div>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-<section id="problema">
-  <div class="wrap">
-    <div class="section-head">
-      <h2>Qué hace cada parte</h2>
-      <p>Tres capas de un PDF, tres formas de recuperarlas en el navegador.</p>
-    </div>
-    <div class="problems">
-      <div class="problem">
-        <h3>Jerarquía real</h3>
-        <p>PDF.js expone el tamaño de fuente de cada línea de texto. Se compara contra el tamaño más frecuente del documento (el cuerpo) para asignar H2–H4, en vez de fiarse de un extractor genérico.</p>
-      </div>
-      <div class="problem">
-        <h3>Tablas por columnas</h3>
-        <p>Cuando varias líneas seguidas tienen huecos horizontales grandes y repetidos en las mismas posiciones, se agrupan como filas de una tabla y se vuelcan a Markdown con separador de cabecera.</p>
-      </div>
-      <div class="problem">
-        <h3>OCR selectivo</h3>
-        <p>Si una página tiene muy poco texto extraíble (indicio de que es una imagen o un escaneo), se renderiza a canvas y se reconoce con Tesseract.js en el idioma elegido.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="pipeline">
-  <div class="wrap">
-    <div class="section-head">
-      <h2>El proceso, en cuatro fases</h2>
-    </div>
-    <div class="pipeline">
-      <div class="phase"><div class="num"></div><div><h3>Análisis tipográfico</h3><p>Se recorren todas las páginas con PDF.js para medir el tamaño de cada línea y determinar el tamaño de cuerpo del documento.</p></div></div>
-      <div class="phase"><div class="num"></div><div><h3>Detección de tablas</h3><p>Se buscan huecos horizontales grandes y repetidos entre líneas consecutivas para reconstruir filas y columnas.</p></div></div>
-      <div class="phase"><div class="num"></div><div><h3>OCR de páginas con poco texto</h3><p>Las páginas por debajo del umbral de caracteres se renderizan y se pasan por Tesseract.js.</p></div></div>
-      <div class="phase"><div class="num"></div><div><h3>Ensamblado y jerarquía</h3><p>Se genera el Markdown final, remapeando encabezados repetidos a negrita cuando en realidad son etiquetas de tabla.</p></div></div>
-    </div>
-  </div>
-</section>
-
-<section id="limitaciones">
-  <div class="wrap">
-    <div class="section-head"><h2>Honestidad sobre las diferencias con el enfoque de Colab</h2></div>
-    <div class="note-box">
-      <p><strong>Tablas:</strong> aquí se detectan por alineación de columnas de texto, no por las líneas vectoriales del PDF. Funciona bien con tablas de rejilla regular; tablas muy irregulares o con celdas combinadas pueden salir imperfectas.</p>
-      <p><strong>OCR:</strong> se aplica a la página completa cuando hay poco texto, no solo al recorte exacto de cada imagen. En páginas con mucho texto y además una infografía incrustada, el texto de esa infografía puede no recuperarse.</p>
-      <p><strong>Todo corre en tu navegador:</strong> el PDF nunca se envía a ningún servidor. Tesseract.js y PDF.js se cargan desde CDN, pero el procesamiento del documento es local.</p>
-    </div>
-  </div>
-</section>
-
-<footer>
-  <div class="wrap">
-    <p>Parte del catálogo de herramientas de IA para la academia · <a class="back" href="https://fborrasumh.github.io/ia">fborrasumh.github.io/ia</a></p>
-  </div>
-</footer>
-
-<script>
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
-const dropzone = document.getElementById('dropzone');
-const fileInput = document.getElementById('fileInput');
-const fileChip = document.getElementById('fileChip');
-const convertBtn = document.getElementById('convertBtn');
-const logEl = document.getElementById('log');
-const statsEl = document.getElementById('stats');
-const previewWrap = document.getElementById('previewWrap');
-const previewActions = document.getElementById('previewActions');
-
-let currentFile = null;
-
-function log(msg, cls){
-  const d = document.createElement('div');
-  if (cls) d.className = cls;
-  d.textContent = msg;
-  logEl.appendChild(d);
-  logEl.scrollTop = logEl.scrollHeight;
-}
-function resetLog(){ logEl.innerHTML = ''; }
-
-dropzone.addEventListener('click', ()=> fileInput.click());
-dropzone.addEventListener('dragover', e=>{ e.preventDefault(); dropzone.classList.add('drag'); });
-dropzone.addEventListener('dragleave', ()=> dropzone.classList.remove('drag'));
-dropzone.addEventListener('drop', e=>{
-  e.preventDefault(); dropzone.classList.remove('drag');
-  if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
-});
-fileInput.addEventListener('change', e=>{
-  if (e.target.files.length) setFile(e.target.files[0]);
-});
-
-function setFile(f){
-  if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf')){
-    resetLog(); log('Ese fichero no parece un PDF.', 'warn'); return;
-  }
-  currentFile = f;
-  fileChip.style.display = 'block';
-  fileChip.textContent = f.name + ' · ' + (f.size/1024/1024).toFixed(2) + ' MB';
-  convertBtn.disabled = false;
-  resetLog(); log('Listo para convertir “' + f.name + '”.');
-}
-
-convertBtn.addEventListener('click', ()=>{
-  if (!currentFile) return;
-  convertBtn.disabled = true;
-  runConversion(currentFile).finally(()=>{ convertBtn.disabled = false; });
-});
-
-// ---------- núcleo de conversión ----------
-
-async function runConversion(file){
-  resetLog();
-  statsEl.style.display = 'none';
-  previewActions.style.display = 'none';
-  previewWrap.innerHTML = '<div class="empty-hint">Convirtiendo…</div>';
-
-  const titleOverride = document.getElementById('titleOverride').value.trim();
-  const recoverTables = document.getElementById('recoverTables').checked;
-  const useOcr = document.getElementById('useOcr').checked;
-  const ocrLang = document.getElementById('ocrLang').value;
-
-  try{
-    log('Fase 1 · Analizando tipografía…');
-    const buf = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-    const meta = await pdf.getMetadata().catch(()=>null);
-
-    const pages = [];
-    const sizeHist = new Map();
-    for (let p = 1; p <= pdf.numPages; p++){
-      const page = await pdf.getPage(p);
-      const viewport = page.getViewport({ scale: 1 });
-      const lines = await getPageLines(page, viewport);
-      let charCount = 0;
-      for (const line of lines){
-        for (const it of line.items){
-          const key = Math.round(it.size * 2) / 2;
-          sizeHist.set(key, (sizeHist.get(key) || 0) + it.str.trim().length);
-          charCount += it.str.trim().length;
-        }
-      }
-      pages.push({ page, viewport, lines, charCount });
-    }
-    const bodySize = mostCommon(sizeHist) || 11;
-    log('  Tamaño de cuerpo detectado: ' + bodySize + ' pt.');
-
-    log('Fase 2 · Detectando tablas por alineación de columnas…');
-    let tableCount = 0;
-    if (recoverTables){
-      for (const pg of pages){
-        const { rows, consumed } = detectTables(pg.lines, bodySize);
-        pg.tableRows = rows;
-        pg.consumedLineIdx = consumed;
-        tableCount += rows.length;
-      }
-    } else {
-      for (const pg of pages){ pg.tableRows = []; pg.consumedLineIdx = new Set(); }
-    }
-    log('  ' + tableCount + ' tabla(s) reconstruida(s).');
-
-    log('Fase 3 · OCR de páginas con poco texto…');
-    let ocrPages = 0;
-    if (useOcr){
-      const threshold = 120;
-      const candidates = pages.filter(pg => pg.charCount < threshold);
-      if (candidates.length){
-        const worker = await Tesseract.createWorker(ocrLang, 1, {
-          logger: m => { if (m.status === 'recognizing text') { /* progreso silencioso */ } }
-        });
-        for (const pg of candidates){
-          log('  OCR en página con poco texto…');
-          const canvas = document.createElement('canvas');
-          const scale = 2.2;
-          const vp = pg.page.getViewport({ scale });
-          canvas.width = vp.width; canvas.height = vp.height;
-          const ctx = canvas.getContext('2d');
-          await pg.page.render({ canvasContext: ctx, viewport: vp }).promise;
-          const { data } = await worker.recognize(canvas);
-          pg.ocrText = (data.text || '').trim();
-          if (pg.ocrText) ocrPages++;
-        }
-        await worker.terminate();
-      } else {
-        log('  Ninguna página estaba por debajo del umbral de texto.');
-      }
-    }
-    log('  ' + ocrPages + ' página(s) con texto recuperado por OCR.', ocrPages ? 'ok' : '');
-
-    log('Fase 4 · Ensamblando Markdown y remapeando jerarquía…');
-    const md = assembleMarkdown(pages, bodySize, titleOverride, meta);
-
-    const totalChars = md.length;
-    document.getElementById('statChars').textContent = totalChars.toLocaleString('es-ES');
-    document.getElementById('statPages').textContent = pdf.numPages;
-    document.getElementById('statTables').textContent = tableCount;
-    document.getElementById('statOcr').textContent = ocrPages;
-    statsEl.style.display = 'flex';
-
-    previewWrap.innerHTML = '<pre id="preview"></pre>';
-    document.getElementById('preview').textContent = md;
-    previewActions.style.display = 'flex';
-
-    document.getElementById('downloadBtn').onclick = () => {
-      const blob = new Blob([md], { type: 'text/markdown' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = file.name.replace(/\.pdf$/i, '') + '.md';
-      a.click();
-    };
-    document.getElementById('copyBtn').onclick = async () => {
-      await navigator.clipboard.writeText(md);
-      log('Markdown copiado al portapapeles.', 'ok');
-    };
-
-    log('Listo. ' + totalChars.toLocaleString('es-ES') + ' caracteres.', 'ok');
-
-  } catch (err){
-    console.error(err);
-    log('Error: ' + err.message, 'warn');
+/* librerías externas (solo para LEER ficheros: Word, PDF, PowerPoint). Escribir Word/ZIP no necesita ninguna (70-report).
+   Cada librería tiene un espejo: si cdnjs falla (URL retirada, bloqueador, proxy), se prueba jsDelivr con la misma versión.
+   La CSP de build.py admite los dos orígenes. Las URLs están comprobadas contra el paquete npm de esa versión. */
+const LIB = {
+  mammoth: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
+  jszip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+  pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  pdfw: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  docx: 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js'   // obsoleto: usa wordDeMarkdown / wordDeXml (sin red)
+};
+const LIB_ESPEJO = {
+  [LIB.mammoth]: 'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js',
+  [LIB.jszip]: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+  [LIB.pdf]: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+  [LIB.pdfw]: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'
+};
+const LIB_GLOBAL = {[LIB.mammoth]: 'mammoth', [LIB.jszip]: 'JSZip', [LIB.pdf]: 'pdfjsLib', [LIB.docx]: 'docx'};
+const _libNombre = u => (u.match(/\/(?:libs|npm)\/([^/@]+)/) || [, 'externa'])[1];
+const _cargaScript = u => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = u; const tm = setTimeout(() => { s.remove(); ko(); }, 20000); s.onload = () => { clearTimeout(tm); ok(); }; s.onerror = () => { clearTimeout(tm); s.remove(); ko(); }; document.head.appendChild(s); });
+const _libCargadas = {};
+/* cargaLib([LIB.x, …]) carga en orden; cada una prueba cdnjs y luego su espejo; no recarga lo ya cargado */
+async function cargaLib(urls) {
+  for (const u of urls) {
+    const g = LIB_GLOBAL[u]; if ((g && window[g]) || _libCargadas[u]) continue;
+    let hecho = false, v_ok = u;
+    for (const v of [u, LIB_ESPEJO[u]].filter(Boolean)) { try { await _cargaScript(v); hecho = true; v_ok = v; break; } catch {} }
+    if (!hecho) throw new Error(navigator.onLine === false ? t('Sin conexión: hace falta internet para abrir este tipo de fichero la primera vez.') : t('No se pudo cargar la librería {0}. Puede que un bloqueador o la red de tu institución la impida; prueba otra red o desactiva el bloqueador en esta página.', _libNombre(u)));
+    _libCargadas[u] = v_ok;
   }
 }
+
+/* huella SHA-256 (con alternativa para file:// sin contexto seguro) y canonización estable */
+const canon = v => v === null || typeof v !== 'object' ? JSON.stringify(v) : Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+function sha256js(bytes) {
+  const pr = []; for (let n = 2; pr.length < 64; n++) if (pr.every(p => n % p)) pr.push(n);
+  const fr = x => Math.floor((x - Math.floor(x)) * 4294967296), K = pr.map(p => fr(Math.cbrt(p))), H = pr.slice(0, 8).map(p => fr(Math.sqrt(p)));
+  const l = bytes.length, pad = new Uint8Array(((l + 9 + 63) >> 6) << 6); pad.set(bytes); pad[l] = 0x80;
+  const dv = new DataView(pad.buffer); dv.setUint32(pad.length - 8, Math.floor(l * 8 / 4294967296)); dv.setUint32(pad.length - 4, (l * 8) >>> 0);
+  const rr = (x, n) => (x >>> n) | (x << (32 - n)), W = new Uint32Array(64);
+  for (let i = 0; i < pad.length; i += 64) {
+    for (let t = 0; t < 16; t++) W[t] = dv.getUint32(i + t * 4);
+    for (let t = 16; t < 64; t++) { const s0 = rr(W[t - 15], 7) ^ rr(W[t - 15], 18) ^ (W[t - 15] >>> 3), s1 = rr(W[t - 2], 17) ^ rr(W[t - 2], 19) ^ (W[t - 2] >>> 10); W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0; }
+    let [a, b, c, d, e, f, g, hh] = H;
+    for (let t = 0; t < 64; t++) { const S1 = rr(e, 6) ^ rr(e, 11) ^ rr(e, 25), ch = (e & f) ^ (~e & g), t1 = (hh + S1 + ch + K[t] + W[t]) >>> 0, S0 = rr(a, 2) ^ rr(a, 13) ^ rr(a, 22), mj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + mj) >>> 0; hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0; }
+    [a, b, c, d, e, f, g, hh].forEach((v, j) => H[j] = (H[j] + v) >>> 0);
+  }
+  return H.map(v => v.toString(16).padStart(8, '0')).join('');
+}
+async function sha256(str) {
+  const b = new TextEncoder().encode(str);
+  if (window.crypto?.subtle) { try { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join(''); } catch {} }
+  return sha256js(b);
+}
+
+/* ── persistencia local (IndexedDB). La app define:  let S = {...};  y opcionalmente  const KEYP = () => 'main';  ── */
+const dbP = new Promise((ok, ko) => { const r = indexedDB.open(APP, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+const kv = async (mode, fn) => { const d = await dbP; return new Promise((ok, ko) => { const tx = d.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => ko(tx.error); }); };
+const _key = () => (typeof KEYP === 'function' ? KEYP() : 'main');
+let _g;
+function guarda() { clearTimeout(_g); _g = setTimeout(() => kv('readwrite', s => s.put(S, _key())).catch(() => toast(t('No se pudo guardar en el navegador (¿demasiado material?)'))), 500); }
+/* guardado inmediato: úsalo justo después de pagar una llamada a la IA, para no perder el resultado si se cierra la pestaña */
+const guardaYa = () => { clearTimeout(_g); return kv('readwrite', s => s.put(S, _key())).catch(() => toast(t('No se pudo guardar en el navegador'))); };
+window.addEventListener('pagehide', () => { clearTimeout(_g); try { kv('readwrite', s => s.put(S, _key())); } catch {} });
+async function cargaEstado(key = _key()) { try { const p = await kv('readonly', s => s.get(key)); return p || null; } catch { return null; } }
+
+/* ── navegación Forja: barra superior, stepper, barra inferior, ventanas, ayuda y ajustes de IA ─────────────
+   La app define (en app.js; se leen al ejecutar, no al cargar el módulo) y llama a iniciaUI() al arrancar:
+     const STEPS  = ['Inicio', 'Paso 1', ...];                   // etiquetas del stepper (la actual se muestra con nombre)
+     const NAV    = [['Empezar',''], ['Siguiente: …','pista'], …]; // [texto del botón «siguiente», pista de la barra inferior] por pantalla
+     const RENDER = {0: pintaInicio, 1: pintaX, …};               // funciones que pintan cada pantalla al entrar
+     const GLOS   = [['Título','Texto'], …];                       // ayuda
+   Idiomas: STEPS, NAV, GLOS y HUBS se escriben en español y se traducen con t() (módulo 65-i18n; diccionario I18N en src/i18n.js).
+   Opcionales:  const CAN_NEXT = i => true|'mensaje';  // validación antes de avanzar
+                const HUBS = ['Glosario', 'Progreso'];  // secciones fuera del recorrido lineal: pantallas con data-step = STEPS.length + k.
+                // Al entrar en una sección el stepper muestra solo su nombre, la barra de progreso se vacía y «Atrás»/«Siguiente» vuelven al inicio. */
+let step = 0;
+const esHub = i => i >= STEPS.length;
+function buildStepper() {
+  if (esHub(step)) {
+    const nombre = (typeof HUBS !== 'undefined' && HUBS[step - STEPS.length]) || '';
+    $('stepper').innerHTML = `<button class="sdot" type="button" data-go="0" data-state="done"><span class="n">${ico('left')}</span><span class="lbl">${esc(t('Inicio'))}</span></button><span class="sline on"></span><button class="sdot" type="button" data-state="now" aria-current="page"><span class="n">${ico(typeof LOGO_ICON === 'string' ? LOGO_ICON : 'bulb')}</span><span class="lbl">${esc(t(nombre))}</span></button>`;
+    $$('#stepper [data-go]').forEach(b => b.onclick = () => go(+b.dataset.go)); return;
+  }
+  $('stepper').innerHTML = STEPS.map((s, i) => `${i ? `<span class="sline${i <= step ? ' on' : ''}"></span>` : ''}<button class="sdot" type="button" data-go="${i}" data-state="${i < step ? 'done' : i === step ? 'now' : ''}" ${i === step ? 'aria-current="step"' : ''}><span class="n">${i < step ? ico('check') : i === 0 ? ico(typeof LOGO_ICON === 'string' ? LOGO_ICON : 'bulb') : i}</span><span class="lbl">${esc(t(s))}</span></button>`).join('');
+  $$('#stepper [data-go]').forEach(b => b.onclick = () => go(+b.dataset.go));
+}
+function updateNav() { const N = NAV[step] || ['Volver al inicio', '']; $('navBack').classList.toggle('hidden', step === 0 || esHub(step)); $('navNextTxt').textContent = t(N[0]); $('navHint').textContent = N[1] ? t(N[1]) : ''; }
+function go(i) {
+  step = i; $$('.screen').forEach(s => s.classList.toggle('on', +s.dataset.step === i)); $('progBar').style.width = esHub(i) ? '0%' : (i / (STEPS.length - 1) * 100) + '%';
+  (RENDER[i] || (() => {}))(); buildStepper(); updateNav(); window.scrollTo({top: 0, behavior: 'instant'});
+}
+$('goHome').onclick = () => go(0);
+$('navBack').onclick = () => { if (step > 0) go(step - 1); };
+$('navNext').onclick = () => { if (esHub(step)) return go(0); const ok = typeof CAN_NEXT === 'function' ? CAN_NEXT(step) : true; if (ok !== true && ok) return toast(ok); go(step === STEPS.length - 1 ? 0 : step + 1); };
+
+/* ventanas modales (Escape y clic fuera cierran; data-close en el botón) */
+const _cierres = {};   // id de modal → función a ejecutar al cerrar
+$$('.modal').forEach(m => m.addEventListener('click', ev => { if (ev.target === m || ev.target.hasAttribute('data-close')) { m.classList.remove('on'); _cierres[m.id]?.(); } }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.modal.on').forEach(m => { m.classList.remove('on'); _cierres[m.id]?.(); }); });
+/* Ajustes de IA. El modelo se elige en un <select> (no en <input list>: un <datalist> con el campo ya relleno solo muestra
+   las opciones que coinciden con lo escrito, y la lista «no se carga» a ojos de la persona). «Otro modelo…» abre un campo libre. */
+const OTRO_MODELO = '__otro';
+function pintaModelos(pv = getProv()) {
+  const sel = $('selModelo'); if (!sel) return;
+  let ml = []; try { ml = JSON.parse(localStorage.getItem(APP + '_models_' + pv) || '[]'); } catch {}
+  const act = getMod(pv), lista = [...new Set([act, ...ml, PROV[pv].m])].filter(Boolean);
+  sel.innerHTML = lista.map(m => `<option value="${esc(m)}">${esc(m)}${m === act ? ' · ' + esc(t('actual')) : ''}${ml.length && !ml.includes(m) ? ' · ' + esc(t('no aparece en tu clave')) : ''}</option>`).join('')
+    + `<option value="${OTRO_MODELO}">${esc(t('Otro modelo (escribirlo)…'))}</option>`;
+  sel.value = act; $('modelo').value = act; $('modelo').hidden = true;
+}
+function cargaIA() { const pv = getProv(); $('selProv').value = pv; $('apiKey').value = getKey(pv); $('apiKey').placeholder = KPH[pv]; pintaModelos(pv); }
+/* pide a la API del proveedor los modelos de ESA clave y los pone en el desplegable (silencio: sin mensaje si falta la clave) */
+async function cargaModelos(silencio = false) {
+  const st = $('iaEstado'), pv = getProv();
+  if (!getKey(pv)) { if (!silencio) st.textContent = t('Primero pega tu clave.'); return []; }
+  st.textContent = t('Cargando los modelos de tu clave…');
+  try {
+    const l = await listaModelos(pv); if (pv !== getProv()) return l;
+    localStorage.setItem(APP + '_models_' + pv, JSON.stringify(l)); pintaModelos(pv);
+    st.textContent = l.length ? t('{0} modelos disponibles en tu clave: elígelo en el desplegable.', l.length) : t('Tu clave no devolvió ningún modelo de texto. Escribe el nombre con «Otro modelo».');
+    return l;
+  } catch (e) { st.textContent = e.message; return []; }
+}
+const KPH = {openai: 'sk-proj-…', gemini: 'AIza…', anthropic: 'sk-ant-…'};
+/* iniciaUI(): llámala UNA vez desde app.js, al final, justo antes de go(0). Enlaza la ayuda y los ajustes de IA.
+   (No se hace al cargar el módulo porque GLOS y el resto de constantes de la app aún no existen en ese momento.) */
+function iniciaUI() {
+  if (typeof initI18n === 'function') initI18n();
+  window.addEventListener('langchange', () => { if ($('btnHelp')) $('glos').innerHTML = (typeof GLOS !== 'undefined' ? GLOS : []).map(g => `<div><b>${esc(t(g[0]))}</b><span>${esc(t(g[1]))}</span></div>`).join(''); (RENDER[step] || (() => {}))(); buildStepper(); updateNav(); if ($('mIA') && $('mIA').classList.contains('on')) cargaIA(); });
+  if ($('btnHelp')) { $('glos').innerHTML = (typeof GLOS !== 'undefined' ? GLOS : []).map(g => `<div><b>${esc(t(g[0]))}</b><span>${esc(t(g[1]))}</span></div>`).join(''); $('btnHelp').onclick = () => $('mHelp').classList.add('on'); }
+  if ($('btnIA')) {
+    const sinLista = () => { try { return !JSON.parse(localStorage.getItem(APP + '_models_' + getProv()) || '[]').length; } catch { return true; } };
+    $('selProv').onchange = () => { localStorage.setItem(APP + '_prov', $('selProv').value); cargaIA(); if (getKey() && sinLista()) cargaModelos(true); };
+    let _kt; $('apiKey').oninput = () => { const pv = getProv(); localStorage.setItem(PROV[pv].k, $('apiKey').value.trim()); localStorage.removeItem(APP + '_models_' + pv); clearTimeout(_kt); _kt = setTimeout(() => { if ($('apiKey').value.trim().length >= 20) cargaModelos(true); }, 900); };
+    $('selModelo').onchange = () => { const v = $('selModelo').value; if (v === OTRO_MODELO) { $('modelo').hidden = false; $('modelo').value = ''; $('modelo').focus(); return; } $('modelo').hidden = true; localStorage.setItem(APP + '_model_' + getProv(), v); };
+    $('modelo').oninput = () => localStorage.setItem(APP + '_model_' + getProv(), $('modelo').value.trim() || PROV[getProv()].m);
+    $('modelo').onchange = () => pintaModelos();
+    $('btnEye').onclick = () => { const k = $('apiKey'); k.type = k.type === 'password' ? 'text' : 'password'; };
+    $('btnModelos').onclick = () => cargaModelos(false);
+    $('btnIA').onclick = () => { cargaIA(); $('mIA').classList.add('on'); if (getKey() && sinLista()) cargaModelos(true); };
+  }
+}
+/* ¿hay clave? si no, abre los ajustes de IA y avisa */
+function pideClave() { if (getKey()) return true; if ($('mIA')) { cargaIA(); $('mIA').classList.add('on'); } toast(t('Pega tu clave de IA para continuar')); return false; }
+
+/* ── idiomas: español (por defecto), inglés y portugués; opcionales: català, euskara y galego (app.json → langs) ─────────────────────────────────────────────────
+   El español es el idioma de origen: está escrito en el HTML y en el JS. Las demás lenguas se traducen con diccionarios.
+   Dos formas de marcar texto traducible (una sola función, t(), y un diccionario por idioma):
+     · HTML estático:   <span data-i18n="clave">Texto en español</span>
+                        <input data-i18n-attr="placeholder:clave;aria-label:otra" placeholder="…">
+       En español se conserva el texto del HTML; en los demás idiomas se sustituye por I18N[lang][clave] (HTML de confianza: nunca metas
+       datos de la persona en el diccionario). Envuelve en <span> solo el texto, no los iconos ni los botones enteros.
+     · JavaScript:      t('Texto en español con {0} huecos', valor)   → la propia frase en español es la clave (estilo gettext)
+                        t('msg.clave')                                → clave corta; su texto en español va en I18N.es['msg.clave']
+   La app define (en src/i18n.js, se lee al ejecutar):   const I18N = {en: {…}, pt: {…}, es: {…solo claves cortas…}};
+   Este módulo trae I18N_BASE con todo lo que ponen los módulos de Forja (errores de IA, ajustes, avisos); la app puede sobrescribirlo.
+   build.py inyecta  const LANGS_ON = ["es","en","pt"]  desde app.json → langs  (con un solo idioma el selector no se muestra).
+   Reglas que evitan fallos reales:
+     · Guarda DATOS en el estado, no frases ya traducidas; traduce al pintar (si no, al cambiar de idioma quedan frases viejas).
+     · Cada pantalla se repinta al cambiar de idioma (evento «langchange» → RENDER[step]).
+     · A la IA se le pide el idioma con INSTR_IDIOMA(); las citas literales del material se copian en su idioma original. */
+const LANGS = {es: 'Español', ca: 'Català', eu: 'Euskara', gl: 'Galego', en: 'English', pt: 'Português'};   // ca, eu y gl: opcionales (lenguas cooficiales de España)
+const IA_LANG = {es: 'español', ca: 'català', eu: 'euskara (vasco)', gl: 'galego (gallego)', en: 'English', pt: 'português'};   // cómo se le nombra el idioma a la IA
+const LOCALE = {es: 'es-ES', ca: 'ca-ES', eu: 'eu-ES', gl: 'gl-ES', en: 'en-GB', pt: 'pt-PT'};            // formatos de número y fecha
+const langsOn = () => (typeof LANGS_ON !== 'undefined' ? LANGS_ON : ['es', 'en', 'pt']).filter(l => LANGS[l]);
+let LANG = 'es', _D = null;
+const locale = () => LOCALE[LANG] || 'es-ES';
+const langIA = () => IA_LANG[LANG] || 'español';
+/* frase para añadir a CADA prompt cuya respuesta ve la persona: la IA escribe en su idioma, pero ids, claves JSON y citas literales no se tocan */
+const INSTR_IDIOMA = () => `Escribe todos los textos de tu respuesta (los valores de los campos JSON) en ${langIA()}. No traduzcas los nombres de las claves JSON, los identificadores ni las citas literales del material: cópialas en su idioma original, sin cambiar nada.`;
+
+const I18N_BASE = {
+  en: {
+    'Inicio': 'Home', 'Ayuda': 'Help', 'IA': 'AI', 'Pasos': 'Steps', 'Atrás': 'Back', 'Siguiente': 'Next', 'Cerrar': 'Close', 'Cancelar': 'Cancel', 'Idioma': 'Language',
+    'Volver al inicio': 'Back to the start', 'Inteligencia artificial': 'Artificial intelligence', 'Proveedor': 'Provider', 'Tu clave de API': 'Your API key', 'Ver': 'Show', 'Modelo': 'Model',
+    'Ver los modelos de mi clave': 'Show the models available for my key',
+    'f.ia.ayuda': 'The key is stored only in this browser and sent only to your provider. Each person uses their own key and pays for their own use. Choose an inexpensive model: this use does not need the most powerful one.',
+    'Esto es lo que saldría hacia tu proveedor de IA': 'This is what would be sent to your AI provider',
+    'f.envio.chk': 'I have reviewed the sample and confirm that it may leave my computer.',
+    'Muestra del envío:': 'Sample of what is sent:', 'Realizada entre': 'Created by', 'Realizada por': 'Created by',
+    'Cómo funciona': 'How it works', 'Dónde va cada cosa': 'Where everything goes',
+    'Siempre en tu ordenador': 'Always on your computer', 'Sale hacia tu proveedor de IA': 'Sent to your AI provider',
+    'No se pudo cargar la librería {0}. Puede que un bloqueador o la red de tu institución la impida; prueba otra red o desactiva el bloqueador en esta página.': "Could not load the {0} library. A content blocker or your institution's network may be preventing it; try another network or disable the blocker on this page.",
+    'Sin conexión: hace falta internet para abrir este tipo de fichero la primera vez.': "Offline: an internet connection is needed to open this type of file the first time.",
+    'No se pudo guardar en el navegador (¿demasiado material?)': 'Could not save in the browser (too much material?)', 'No se pudo guardar en el navegador': 'Could not save in the browser',
+    '{0} no reconoce tu clave. Revísala en el botón «IA».': '{0} does not recognise your key. Check it with the “AI” button.',
+    'Tu clave no tiene acceso al modelo «{0}». Elige otro en el botón «IA».': 'Your key has no access to the model “{0}”. Choose another one with the “AI” button.',
+    'Tu cuenta de {0} no tiene saldo. Mensaje del proveedor: {1}': "Your {0} account has no balance. Provider message: {1}",
+    'Una sola petición supera el límite de tokens por minuto de tu cuenta de {0}: envía menos material o usa un modelo con más límite. Mensaje del proveedor: {1}': "A single request exceeds the tokens-per-minute limit of your {0} account: send less material or use a model with a higher limit. Provider message: {1}",
+    'Has agotado el límite diario de tu cuenta de {0}. Mensaje del proveedor: {1}': "You have used up the daily limit of your {0} account. Provider message: {1}",
+    '{0} sigue limitando las peticiones por minuto tras varios reintentos. Espera un minuto y vuelve a intentarlo. Mensaje del proveedor: {1}': "{0} is still rate-limiting requests per minute after several retries. Wait a minute and try again. Provider message: {1}",
+    'El modelo «{0}» no admite imágenes. Elige uno con visión.': 'The model “{0}” does not accept images. Choose one with vision.',
+    'No hay conexión con {0}.': 'No connection to {0}.', '{0} no responde ahora mismo. Inténtalo de nuevo en un momento.': '{0} is not responding right now. Please try again in a moment.',
+    'Falta tu clave de IA. Pulsa el botón «IA», arriba.': 'Your AI key is missing. Press the “AI” button at the top.', 'OpenAI no responde ahora mismo.': 'OpenAI is not responding right now.',
+    'El proveedor ha bloqueado la respuesta ({0}).': 'The provider blocked the response ({0}).',
+    'La IA no devolvió una respuesta con el formato esperado. Inténtalo de nuevo.': 'The AI did not return a response in the expected format. Please try again.',
+    'Primero pega tu clave.': 'Paste your key first.', '{0} modelos disponibles en tu clave; escribe o elige uno.': '{0} models available for your key; type or choose one.',
+    'Pega tu clave de IA para continuar': 'Paste your AI key to continue',
+    'El PowerPoint no tiene diapositivas': 'The PowerPoint has no slides', 'Formato no admitido (usa Word, PDF, PowerPoint, texto, imágenes, audio o vídeo)': 'Unsupported format (use Word, PDF, PowerPoint, text, images, audio or video)',
+    '«{0}» pesa más de 600 MB: exporta solo el audio (MP3 o WAV) y súbelo en su lugar.': '“{0}” is larger than 600 MB: export only the audio (MP3 or WAV) and upload that instead.',
+    'No se pudo leer el audio de «{0}». Prueba a exportarlo como MP3 o WAV.': 'Could not read the audio of “{0}”. Try exporting it as MP3 or WAV.',
+    'Para transcribir necesitas una clave de OpenAI o de Gemini (Claude no transcribe audio). Añádela en el botón «IA».': 'To transcribe you need an OpenAI or Gemini key (Claude does not transcribe audio). Add it with the “AI” button.',
+    'actual': "current",
+    'no aparece en tu clave': "not available for your key",
+    'Otro modelo (escribirlo)…': "Another model (type it)…",
+    'Escribe el nombre exacto del modelo': "Type the exact model name",
+    'Cargando los modelos de tu clave…': "Loading the models for your key…",
+    '{0} modelos disponibles en tu clave: elígelo en el desplegable.': "{0} models available for your key: choose one from the drop-down list.",
+    'Tu clave no devolvió ningún modelo de texto. Escribe el nombre con «Otro modelo».': "Your key returned no text models. Type the name with “Another model”."
+  },
+  pt: {
+    'Inicio': 'Início', 'Ayuda': 'Ajuda', 'IA': 'IA', 'Pasos': 'Passos', 'Atrás': 'Voltar', 'Siguiente': 'Seguinte', 'Cerrar': 'Fechar', 'Cancelar': 'Cancelar', 'Idioma': 'Idioma',
+    'Volver al inicio': 'Voltar ao início', 'Inteligencia artificial': 'Inteligência artificial', 'Proveedor': 'Fornecedor', 'Tu clave de API': 'A sua chave de API', 'Ver': 'Mostrar', 'Modelo': 'Modelo',
+    'Ver los modelos de mi clave': 'Ver os modelos disponíveis na minha chave',
+    'f.ia.ayuda': 'A chave é guardada apenas neste navegador e enviada apenas ao seu fornecedor. Cada pessoa usa a sua própria chave e paga a sua utilização. Escolha um modelo económico: esta utilização não precisa do mais potente.',
+    'Esto es lo que saldría hacia tu proveedor de IA': 'Isto é o que seria enviado ao seu fornecedor de IA',
+    'f.envio.chk': 'Revi a amostra e confirmo que pode sair do meu computador.',
+    'Muestra del envío:': 'Amostra do que é enviado:', 'Realizada entre': 'Realizada por', 'Realizada por': 'Realizada por',
+    'Cómo funciona': 'Como funciona', 'Dónde va cada cosa': 'Para onde vai cada coisa',
+    'Siempre en tu ordenador': 'Sempre no seu computador', 'Sale hacia tu proveedor de IA': 'Enviado ao seu fornecedor de IA',
+    'No se pudo cargar la librería {0}. Puede que un bloqueador o la red de tu institución la impida; prueba otra red o desactiva el bloqueador en esta página.': "Não foi possível carregar a biblioteca {0}. Um bloqueador ou a rede da sua instituição pode estar a impedi-la; experimente outra rede ou desative o bloqueador nesta página.",
+    'Sin conexión: hace falta internet para abrir este tipo de fichero la primera vez.': "Sem ligação: é preciso internet para abrir este tipo de ficheiro pela primeira vez.",
+    'No se pudo guardar en el navegador (¿demasiado material?)': 'Não foi possível guardar no navegador (demasiado material?)', 'No se pudo guardar en el navegador': 'Não foi possível guardar no navegador',
+    '{0} no reconoce tu clave. Revísala en el botón «IA».': '{0} não reconhece a sua chave. Verifique-a no botão «IA».',
+    'Tu clave no tiene acceso al modelo «{0}». Elige otro en el botón «IA».': 'A sua chave não tem acesso ao modelo «{0}». Escolha outro no botão «IA».',
+    'Tu cuenta de {0} no tiene saldo. Mensaje del proveedor: {1}': "A sua conta {0} não tem saldo. Mensagem do fornecedor: {1}",
+    'Una sola petición supera el límite de tokens por minuto de tu cuenta de {0}: envía menos material o usa un modelo con más límite. Mensaje del proveedor: {1}': "Um único pedido excede o limite de tokens por minuto da sua conta {0}: envie menos material ou use um modelo com mais limite. Mensagem do fornecedor: {1}",
+    'Has agotado el límite diario de tu cuenta de {0}. Mensaje del proveedor: {1}': "Esgotou o limite diário da sua conta {0}. Mensagem do fornecedor: {1}",
+    '{0} sigue limitando las peticiones por minuto tras varios reintentos. Espera un minuto y vuelve a intentarlo. Mensaje del proveedor: {1}': "{0} continua a limitar os pedidos por minuto após várias tentativas. Aguarde um minuto e tente novamente. Mensagem do fornecedor: {1}",
+    'El modelo «{0}» no admite imágenes. Elige uno con visión.': 'O modelo «{0}» não aceita imagens. Escolha um com visão.',
+    'No hay conexión con {0}.': 'Sem ligação a {0}.', '{0} no responde ahora mismo. Inténtalo de nuevo en un momento.': '{0} não está a responder neste momento. Tente novamente daqui a pouco.',
+    'Falta tu clave de IA. Pulsa el botón «IA», arriba.': 'Falta a sua chave de IA. Prima o botão «IA», em cima.', 'OpenAI no responde ahora mismo.': 'A OpenAI não está a responder neste momento.',
+    'El proveedor ha bloqueado la respuesta ({0}).': 'O fornecedor bloqueou a resposta ({0}).',
+    'La IA no devolvió una respuesta con el formato esperado. Inténtalo de nuevo.': 'A IA não devolveu uma resposta no formato esperado. Tente novamente.',
+    'Primero pega tu clave.': 'Cole primeiro a sua chave.', '{0} modelos disponibles en tu clave; escribe o elige uno.': '{0} modelos disponíveis na sua chave; escreva ou escolha um.',
+    'Pega tu clave de IA para continuar': 'Cole a sua chave de IA para continuar',
+    'El PowerPoint no tiene diapositivas': 'O PowerPoint não tem diapositivos', 'Formato no admitido (usa Word, PDF, PowerPoint, texto, imágenes, audio o vídeo)': 'Formato não suportado (use Word, PDF, PowerPoint, texto, imagens, áudio ou vídeo)',
+    '«{0}» pesa más de 600 MB: exporta solo el audio (MP3 o WAV) y súbelo en su lugar.': '«{0}» tem mais de 600 MB: exporte apenas o áudio (MP3 ou WAV) e carregue-o em vez disso.',
+    'No se pudo leer el audio de «{0}». Prueba a exportarlo como MP3 o WAV.': 'Não foi possível ler o áudio de «{0}». Tente exportá-lo como MP3 ou WAV.',
+    'Para transcribir necesitas una clave de OpenAI o de Gemini (Claude no transcribe audio). Añádela en el botón «IA».': 'Para transcrever precisa de uma chave da OpenAI ou do Gemini (o Claude não transcreve áudio). Adicione-a no botão «IA».',
+    'actual': "atual",
+    'no aparece en tu clave': "não aparece na sua chave",
+    'Otro modelo (escribirlo)…': "Outro modelo (escrevê-lo)…",
+    'Escribe el nombre exacto del modelo': "Escreva o nome exato do modelo",
+    'Cargando los modelos de tu clave…': "A carregar os modelos da sua chave…",
+    '{0} modelos disponibles en tu clave: elígelo en el desplegable.': "{0} modelos disponíveis na sua chave: escolha-o na lista pendente.",
+    'Tu clave no devolvió ningún modelo de texto. Escribe el nombre con «Otro modelo».': "A sua chave não devolveu nenhum modelo de texto. Escreva o nome com «Outro modelo»."
+  },
+  ca: {
+    'Inicio': "Inici",
+    'Ayuda': "Ajuda",
+    'IA': "IA",
+    'Pasos': "Passos",
+    'Atrás': "Enrere",
+    'Siguiente': "Següent",
+    'Cerrar': "Tancar",
+    'Cancelar': "Cancel·lar",
+    'Idioma': "Idioma",
+    'Volver al inicio': "Tornar a l’inici",
+    'Inteligencia artificial': "Intel·ligència artificial",
+    'Proveedor': "Proveïdor",
+    'Tu clave de API': "La teva clau d’API",
+    'Ver': "Veure",
+    'Modelo': "Model",
+    'Ver los modelos de mi clave': "Veure els models de la meva clau",
+    'f.ia.ayuda': "La clau es desa només en aquest navegador i s’envia únicament al teu proveïdor. Cada persona fa servir la seva i paga el seu ús. Tria un model econòmic: aquest ús no necessita el més potent.",
+    'Esto es lo que saldría hacia tu proveedor de IA': "Això és el que sortiria cap al teu proveïdor d’IA",
+    'f.envio.chk': "He revisat la mostra i confirmo que pot sortir del meu ordinador.",
+    'Muestra del envío:': "Mostra de l’enviament:",
+    'Realizada entre': "Realitzada per",
+    'Realizada por': "Realitzada per",
+    'Cómo funciona': "Com funciona",
+    'Dónde va cada cosa': "On va cada cosa",
+    'Siempre en tu ordenador': "Sempre al teu ordinador",
+    'Sale hacia tu proveedor de IA': "Surt cap al teu proveïdor d’IA",
+    'No se pudo cargar la librería {0}. Puede que un bloqueador o la red de tu institución la impida; prueba otra red o desactiva el bloqueador en esta página.': "No s’ha pogut carregar la biblioteca {0}. Potser un bloquejador o la xarxa de la teua institució ho impedeix; prova una altra xarxa o desactiva el bloquejador en aquesta pàgina.",
+    'Sin conexión: hace falta internet para abrir este tipo de fichero la primera vez.': "Sense connexió: cal internet per a obrir aquest tipus de fitxer la primera vegada.",
+    'No se pudo guardar en el navegador (¿demasiado material?)': "No s’ha pogut desar al navegador (massa material?)",
+    'No se pudo guardar en el navegador': "No s’ha pogut desar al navegador",
+    '{0} no reconoce tu clave. Revísala en el botón «IA».': "{0} no reconeix la teva clau. Revisa-la al botó «IA».",
+    'Tu clave no tiene acceso al modelo «{0}». Elige otro en el botón «IA».': "La teva clau no té accés al model «{0}». Tria’n un altre al botó «IA».",
+    'Tu cuenta de {0} no tiene saldo. Mensaje del proveedor: {1}': "El teu compte de {0} no té saldo. Missatge del proveïdor: {1}",
+    'Una sola petición supera el límite de tokens por minuto de tu cuenta de {0}: envía menos material o usa un modelo con más límite. Mensaje del proveedor: {1}': "Una sola petició supera el límit de tokens per minut del teu compte de {0}: envia menys material o fes servir un model amb més límit. Missatge del proveïdor: {1}",
+    'Has agotado el límite diario de tu cuenta de {0}. Mensaje del proveedor: {1}': "Has esgotat el límit diari del teu compte de {0}. Missatge del proveïdor: {1}",
+    '{0} sigue limitando las peticiones por minuto tras varios reintentos. Espera un minuto y vuelve a intentarlo. Mensaje del proveedor: {1}': "{0} continua limitant les peticions per minut després de diversos reintents. Espera un minut i torna-ho a provar. Missatge del proveïdor: {1}",
+    'El modelo «{0}» no admite imágenes. Elige uno con visión.': "El model «{0}» no admet imatges. Tria’n un amb visió.",
+    'No hay conexión con {0}.': "No hi ha connexió amb {0}.",
+    '{0} no responde ahora mismo. Inténtalo de nuevo en un momento.': "{0} no respon ara mateix. Torna-ho a provar d’aquí a un moment.",
+    'Falta tu clave de IA. Pulsa el botón «IA», arriba.': "Falta la teva clau d’IA. Prem el botó «IA», a dalt.",
+    'OpenAI no responde ahora mismo.': "OpenAI no respon ara mateix.",
+    'El proveedor ha bloqueado la respuesta ({0}).': "El proveïdor ha bloquejat la resposta ({0}).",
+    'La IA no devolvió una respuesta con el formato esperado. Inténtalo de nuevo.': "La IA no ha retornat una resposta amb el format esperat. Torna-ho a provar.",
+    'Primero pega tu clave.': "Primer enganxa la teva clau.",
+    '{0} modelos disponibles en tu clave; escribe o elige uno.': "{0} models disponibles amb la teva clau; escriu-ne o tria’n un.",
+    'Pega tu clave de IA para continuar': "Enganxa la teva clau d’IA per continuar",
+    'El PowerPoint no tiene diapositivas': "El PowerPoint no té diapositives",
+    'Formato no admitido (usa Word, PDF, PowerPoint, texto, imágenes, audio o vídeo)': "Format no admès (fes servir Word, PDF, PowerPoint, text, imatges, àudio o vídeo)",
+    '«{0}» pesa más de 600 MB: exporta solo el audio (MP3 o WAV) y súbelo en su lugar.': "«{0}» pesa més de 600 MB: exporta només l’àudio (MP3 o WAV) i puja’l en lloc seu.",
+    'No se pudo leer el audio de «{0}». Prueba a exportarlo como MP3 o WAV.': "No s’ha pogut llegir l’àudio de «{0}». Prova d’exportar-lo com a MP3 o WAV.",
+    'Para transcribir necesitas una clave de OpenAI o de Gemini (Claude no transcribe audio). Añádela en el botón «IA».': "Per transcriure necessites una clau d’OpenAI o de Gemini (Claude no transcriu àudio). Afegeix-la al botó «IA».",
+    'actual': "actual",
+    'no aparece en tu clave': "no apareix a la teva clau",
+    'Otro modelo (escribirlo)…': "Un altre model (escriure’l)…",
+    'Escribe el nombre exacto del modelo': "Escriu el nom exacte del model",
+    'Cargando los modelos de tu clave…': "Carregant els models de la teva clau…",
+    '{0} modelos disponibles en tu clave: elígelo en el desplegable.': "{0} models disponibles amb la teva clau: tria’l al desplegable.",
+    'Tu clave no devolvió ningún modelo de texto. Escribe el nombre con «Otro modelo».': "La teva clau no ha retornat cap model de text. Escriu el nom amb «Un altre model»."
+  },
+  eu: {
+    'Inicio': "Hasiera",
+    'Ayuda': "Laguntza",
+    'IA': "AA",
+    'Pasos': "Urratsak",
+    'Atrás': "Atzera",
+    'Siguiente': "Hurrengoa",
+    'Cerrar': "Itxi",
+    'Cancelar': "Utzi",
+    'Idioma': "Hizkuntza",
+    'Volver al inicio': "Hasierara itzuli",
+    'Inteligencia artificial': "Adimen artifiziala",
+    'Proveedor': "Hornitzailea",
+    'Tu clave de API': "Zure API gakoa",
+    'Ver': "Ikusi",
+    'Modelo': "Eredua",
+    'Ver los modelos de mi clave': "Nire gakoaren ereduak ikusi",
+    'f.ia.ayuda': "Gakoa nabigatzaile honetan bakarrik gordetzen da eta zure hornitzaileari bakarrik bidaltzen zaio. Pertsona bakoitzak berea erabiltzen du eta bere erabilera ordaintzen du. Aukeratu eredu merke bat: erabilera honek ez du ahaltsuena behar.",
+    'Esto es lo que saldría hacia tu proveedor de IA': "Hau bidaliko litzateke zure AA hornitzailera",
+    'f.envio.chk': "Lagina berrikusi dut eta baieztatzen dut nire ordenagailutik atera daitekeela.",
+    'Muestra del envío:': "Bidalketaren lagina:",
+    'Realizada entre': "Egileak",
+    'Realizada por': "Egilea",
+    'Cómo funciona': "Nola dabilen",
+    'Dónde va cada cosa': "Non dagoen bakoitza",
+    'Siempre en tu ordenador': "Beti zure ordenagailuan",
+    'Sale hacia tu proveedor de IA': "Zure AA hornitzailera bidaltzen da",
+    'No se pudo cargar la librería {0}. Puede que un bloqueador o la red de tu institución la impida; prueba otra red o desactiva el bloqueador en esta página.': "Ezin izan da {0} liburutegia kargatu. Agian blokeatzaile batek edo zure erakundearen sareak eragozten du; probatu beste sare bat edo desaktibatu blokeatzailea orri honetan.",
+    'Sin conexión: hace falta internet para abrir este tipo de fichero la primera vez.': "Konexiorik gabe: internet behar da fitxategi mota hau lehen aldiz irekitzeko.",
+    'No se pudo guardar en el navegador (¿demasiado material?)': "Ezin izan da nabigatzailean gorde (material gehiegi?)",
+    'No se pudo guardar en el navegador': "Ezin izan da nabigatzailean gorde",
+    '{0} no reconoce tu clave. Revísala en el botón «IA».': "{0}k ez du zure gakoa ezagutzen. Egiaztatu «AA» botoian.",
+    'Tu clave no tiene acceso al modelo «{0}». Elige otro en el botón «IA».': "Zure gakoak ez du «{0}» eredurako sarbiderik. Aukeratu beste bat «AA» botoian.",
+    'Tu cuenta de {0} no tiene saldo. Mensaje del proveedor: {1}': "Zure {0} kontuak ez du saldorik. Hornitzailearen mezua: {1}",
+    'Una sola petición supera el límite de tokens por minuto de tu cuenta de {0}: envía menos material o usa un modelo con más límite. Mensaje del proveedor: {1}': "Eskaera bakar batek zure {0} kontuaren minutuko token-muga gainditzen du: bidali material gutxiago edo erabili muga handiagoa duen eredu bat. Hornitzailearen mezua: {1}",
+    'Has agotado el límite diario de tu cuenta de {0}. Mensaje del proveedor: {1}': "Zure {0} kontuaren eguneko muga agortu duzu. Hornitzailearen mezua: {1}",
+    '{0} sigue limitando las peticiones por minuto tras varios reintentos. Espera un minuto y vuelve a intentarlo. Mensaje del proveedor: {1}': "{0}(e)k minutuko eskaerak mugatzen jarraitzen du hainbat saiakeraren ondoren. Itxaron minutu bat eta saiatu berriro. Hornitzailearen mezua: {1}",
+    'El modelo «{0}» no admite imágenes. Elige uno con visión.': "«{0}» ereduak ez du irudirik onartzen. Aukeratu ikusmena duen bat.",
+    'No hay conexión con {0}.': "Ez dago konexiorik {0}-rekin.",
+    '{0} no responde ahora mismo. Inténtalo de nuevo en un momento.': "{0}k ez du erantzuten oraintxe. Saiatu berriro geroxeago.",
+    'Falta tu clave de IA. Pulsa el botón «IA», arriba.': "Zure AA gakoa falta da. Sakatu goiko «AA» botoia.",
+    'OpenAI no responde ahora mismo.': "OpenAIk ez du erantzuten oraintxe.",
+    'El proveedor ha bloqueado la respuesta ({0}).': "Hornitzaileak erantzuna blokeatu du ({0}).",
+    'La IA no devolvió una respuesta con el formato esperado. Inténtalo de nuevo.': "AAk ez du espero zen formatuko erantzunik itzuli. Saiatu berriro.",
+    'Primero pega tu clave.': "Lehenik itsatsi zure gakoa.",
+    '{0} modelos disponibles en tu clave; escribe o elige uno.': "{0} eredu daude erabilgarri zure gakoarekin; idatzi edo aukeratu bat.",
+    'Pega tu clave de IA para continuar': "Itsatsi zure AA gakoa jarraitzeko",
+    'El PowerPoint no tiene diapositivas': "PowerPointak ez du diapositibarik",
+    'Formato no admitido (usa Word, PDF, PowerPoint, texto, imágenes, audio o vídeo)': "Formatu onartezina (erabili Word, PDF, PowerPoint, testua, irudiak, audioa edo bideoa)",
+    '«{0}» pesa más de 600 MB: exporta solo el audio (MP3 o WAV) y súbelo en su lugar.': "«{0}»k 600 MB baino gehiago ditu: esportatu audioa bakarrik (MP3 edo WAV) eta igo hori.",
+    'No se pudo leer el audio de «{0}». Prueba a exportarlo como MP3 o WAV.': "Ezin izan da «{0}»ren audioa irakurri. Saiatu MP3 edo WAV gisa esportatzen.",
+    'Para transcribir necesitas una clave de OpenAI o de Gemini (Claude no transcribe audio). Añádela en el botón «IA».': "Transkribatzeko OpenAI edo Gemini gako bat behar duzu (Claudek ez du audiorik transkribatzen). Gehitu «AA» botoian.",
+    'actual': "oraingoa",
+    'no aparece en tu clave': "ez dago zure gakoan",
+    'Otro modelo (escribirlo)…': "Beste eredu bat (idatzi)…",
+    'Escribe el nombre exacto del modelo': "Idatzi ereduaren izen zehatza",
+    'Cargando los modelos de tu clave…': "Zure gakoaren ereduak kargatzen…",
+    '{0} modelos disponibles en tu clave: elígelo en el desplegable.': "{0} eredu daude zure gakoarekin: aukeratu zabaltzen den zerrendan.",
+    'Tu clave no devolvió ningún modelo de texto. Escribe el nombre con «Otro modelo».': "Zure gakoak ez du testu-eredurik itzuli. Idatzi izena «Beste eredu bat» aukerarekin."
+  },
+  gl: {
+    'Inicio': "Inicio",
+    'Ayuda': "Axuda",
+    'IA': "IA",
+    'Pasos': "Pasos",
+    'Atrás': "Atrás",
+    'Siguiente': "Seguinte",
+    'Cerrar': "Pechar",
+    'Cancelar': "Cancelar",
+    'Idioma': "Idioma",
+    'Volver al inicio': "Volver ao inicio",
+    'Inteligencia artificial': "Intelixencia artificial",
+    'Proveedor': "Provedor",
+    'Tu clave de API': "A túa clave de API",
+    'Ver': "Ver",
+    'Modelo': "Modelo",
+    'Ver los modelos de mi clave': "Ver os modelos da miña clave",
+    'f.ia.ayuda': "A clave gárdase só neste navegador e envíase unicamente ao teu provedor. Cada persoa usa a súa e paga o seu uso. Escolle un modelo económico: este uso non precisa o máis potente.",
+    'Esto es lo que saldría hacia tu proveedor de IA': "Isto é o que sairía cara ao teu provedor de IA",
+    'f.envio.chk': "Revisei a mostra e confirmo que pode saír do meu ordenador.",
+    'Muestra del envío:': "Mostra do envío:",
+    'Realizada entre': "Realizada por",
+    'Realizada por': "Realizada por",
+    'Cómo funciona': "Como funciona",
+    'Dónde va cada cosa': "Onde vai cada cousa",
+    'Siempre en tu ordenador': "Sempre no teu ordenador",
+    'Sale hacia tu proveedor de IA': "Sae cara ao teu provedor de IA",
+    'No se pudo cargar la librería {0}. Puede que un bloqueador o la red de tu institución la impida; prueba otra red o desactiva el bloqueador en esta página.': "Non se puido cargar a biblioteca {0}. Quizais un bloqueador ou a rede da túa institución o impida; proba outra rede ou desactiva o bloqueador nesta páxina.",
+    'Sin conexión: hace falta internet para abrir este tipo de fichero la primera vez.': "Sen conexión: cómpre internet para abrir este tipo de ficheiro a primeira vez.",
+    'No se pudo guardar en el navegador (¿demasiado material?)': "Non se puido gardar no navegador (demasiado material?)",
+    'No se pudo guardar en el navegador': "Non se puido gardar no navegador",
+    '{0} no reconoce tu clave. Revísala en el botón «IA».': "{0} non recoñece a túa clave. Revísaa no botón «IA».",
+    'Tu clave no tiene acceso al modelo «{0}». Elige otro en el botón «IA».': "A túa clave non ten acceso ao modelo «{0}». Escolle outro no botón «IA».",
+    'Tu cuenta de {0} no tiene saldo. Mensaje del proveedor: {1}': "A túa conta de {0} non ten saldo. Mensaxe do provedor: {1}",
+    'Una sola petición supera el límite de tokens por minuto de tu cuenta de {0}: envía menos material o usa un modelo con más límite. Mensaje del proveedor: {1}': "Unha soa petición supera o límite de tokens por minuto da túa conta de {0}: envía menos material ou usa un modelo con máis límite. Mensaxe do provedor: {1}",
+    'Has agotado el límite diario de tu cuenta de {0}. Mensaje del proveedor: {1}': "Esgotaches o límite diario da túa conta de {0}. Mensaxe do provedor: {1}",
+    '{0} sigue limitando las peticiones por minuto tras varios reintentos. Espera un minuto y vuelve a intentarlo. Mensaje del proveedor: {1}': "{0} segue limitando as peticións por minuto despois de varios reintentos. Agarda un minuto e volve intentalo. Mensaxe do provedor: {1}",
+    'El modelo «{0}» no admite imágenes. Elige uno con visión.': "O modelo «{0}» non admite imaxes. Escolle un con visión.",
+    'No hay conexión con {0}.': "Non hai conexión con {0}.",
+    '{0} no responde ahora mismo. Inténtalo de nuevo en un momento.': "{0} non responde agora mesmo. Ténteo de novo nun momento.",
+    'Falta tu clave de IA. Pulsa el botón «IA», arriba.': "Falta a túa clave de IA. Preme o botón «IA», arriba.",
+    'OpenAI no responde ahora mismo.': "OpenAI non responde agora mesmo.",
+    'El proveedor ha bloqueado la respuesta ({0}).': "O provedor bloqueou a resposta ({0}).",
+    'La IA no devolvió una respuesta con el formato esperado. Inténtalo de nuevo.': "A IA non devolveu unha resposta co formato esperado. Ténteo de novo.",
+    'Primero pega tu clave.': "Primeiro pega a túa clave.",
+    '{0} modelos disponibles en tu clave; escribe o elige uno.': "{0} modelos dispoñibles na túa clave; escribe ou escolle un.",
+    'Pega tu clave de IA para continuar': "Pega a túa clave de IA para continuar",
+    'El PowerPoint no tiene diapositivas': "O PowerPoint non ten diapositivas",
+    'Formato no admitido (usa Word, PDF, PowerPoint, texto, imágenes, audio o vídeo)': "Formato non admitido (usa Word, PDF, PowerPoint, texto, imaxes, audio ou vídeo)",
+    '«{0}» pesa más de 600 MB: exporta solo el audio (MP3 o WAV) y súbelo en su lugar.': "«{0}» pesa máis de 600 MB: exporta só o audio (MP3 ou WAV) e súbeo no seu lugar.",
+    'No se pudo leer el audio de «{0}». Prueba a exportarlo como MP3 o WAV.': "Non se puido ler o audio de «{0}». Proba a exportalo como MP3 ou WAV.",
+    'Para transcribir necesitas una clave de OpenAI o de Gemini (Claude no transcribe audio). Añádela en el botón «IA».': "Para transcribir precisas unha clave de OpenAI ou de Gemini (Claude non transcribe audio). Engádea no botón «IA».",
+    'actual': "actual",
+    'no aparece en tu clave': "non aparece na túa clave",
+    'Otro modelo (escribirlo)…': "Outro modelo (escribilo)…",
+    'Escribe el nombre exacto del modelo': "Escribe o nome exacto do modelo",
+    'Cargando los modelos de tu clave…': "Cargando os modelos da túa clave…",
+    '{0} modelos disponibles en tu clave: elígelo en el desplegable.': "{0} modelos dispoñibles na túa clave: escólleo no despregable.",
+    'Tu clave no devolvió ningún modelo de texto. Escribe el nombre con «Otro modelo».': "A túa clave non devolveu ningún modelo de texto. Escribe o nome con «Outro modelo»."
+  }
+};
+
+const _dict = l => ({...(I18N_BASE[l] || {}), ...((typeof I18N !== 'undefined' && I18N && I18N[l]) || {})});
+const D = () => _D || (_D = _dict(LANG));
+/* t(clave, ...args): traduce y rellena {0}, {1}…  Si falta la traducción devuelve el español (la clave o I18N.es[clave]): nunca texto vacío. */
+function t(k, ...a) {
+  let s = D()[k];
+  if (s === undefined && typeof I18N !== 'undefined' && I18N && I18N.es) s = I18N.es[k];
+  if (s === undefined) s = k;
+  return a.length ? String(s).replace(/\{(\d+)\}/g, (m, i) => a[+i] ?? m) : String(s);
+}
+function applyI18n(root = document) {
+  document.documentElement.lang = LANG;
+  root.querySelectorAll('[data-i18n]').forEach(el => {
+    if (el._es === undefined) el._es = el.innerHTML;                       // el español original, tal como está en el HTML
+    const v = LANG === 'es' ? undefined : D()[el.dataset.i18n];
+    el.innerHTML = v !== undefined ? v : el._es;
+  });
+  root.querySelectorAll('[data-i18n-attr]').forEach(el => {
+    el._esA = el._esA || {};
+    el.dataset.i18nAttr.split(';').forEach(par => {
+      const [at, k] = par.split(':').map(x => x.trim()); if (!at || !k) return;
+      if (!(at in el._esA)) el._esA[at] = el.getAttribute(at) ?? '';
+      const v = LANG === 'es' ? undefined : D()[k]; el.setAttribute(at, v !== undefined ? v : el._esA[at]);
+    });
+  });
+  if (applyI18n._tit === undefined) applyI18n._tit = document.title;
+  const tit = LANG === 'es' ? undefined : D()['title']; document.title = tit !== undefined ? tit : applyI18n._tit;
+}
+function setLang(l) {
+  if (!langsOn().includes(l)) l = langsOn()[0];
+  LANG = l; _D = null; try { localStorage.setItem(APP + '_lang', l); } catch {}
+  applyI18n(); const s = $('selLang'); if (s) s.value = l;
+  window.dispatchEvent(new CustomEvent('langchange', {detail: l}));
+}
+/* llamada UNA vez desde iniciaUI(). Orden de preferencia: ?lang=xx en la URL (para compartir enlaces) → elección guardada → español. */
+function initI18n() {
+  let l = 'es'; try { l = localStorage.getItem(APP + '_lang') || 'es'; } catch {}
+  const q = new URLSearchParams(location.search).get('lang'); if (q) l = q;
+  LANG = langsOn().includes(l) ? l : 'es'; _D = null;
+  const sel = $('selLang');
+  if (sel) { sel.innerHTML = langsOn().map(x => `<option value="${x}">${LANGS[x]}</option>`).join(''); sel.value = LANG; sel.onchange = () => setLang(sel.value); }
+  if (langsOn().length < 2 && $('langBox')) $('langBox').remove();
+  applyI18n();
+}
+/* Para las pruebas: claves del HTML, pasos, botones y glosario que no tienen traducción en algún idioma activo ([] = completo). */
+function i18nFaltan() {
+  const keys = new Set(), lit = [];
+  document.querySelectorAll('[data-i18n]').forEach(el => keys.add(el.dataset.i18n));
+  document.querySelectorAll('[data-i18n-attr]').forEach(el => el.dataset.i18nAttr.split(';').forEach(p => { const k = (p.split(':')[1] || '').trim(); if (k) keys.add(k); }));
+  if (typeof STEPS !== 'undefined') lit.push(...STEPS);
+  if (typeof NAV !== 'undefined') NAV.forEach(n => lit.push(n[0], n[1]));
+  if (typeof GLOS !== 'undefined') GLOS.forEach(g => lit.push(g[0], g[1]));
+  if (typeof HUBS !== 'undefined') lit.push(...HUBS);
+  const out = [];
+  langsOn().filter(l => l !== 'es').forEach(l => { const d = _dict(l); [...keys, ...lit.filter(Boolean)].forEach(k => { if (d[k] === undefined) out.push(l + ': ' + String(k).slice(0, 60)); }); });
+  return out;
+}
+
+/* Diccionarios de la app: el español es el idioma de origen y está en el HTML y el JS. */
+const I18N = {
+ "en": {
+  "Empezar": "Start",
+  "Ver un ejemplo": "See an example",
+  "Eliges el PDF": "You choose the PDF",
+  "Se abre en esta misma pestaña, sin subirlo.": "It opens in this very tab, without being uploaded.",
+  "Estructura y tablas": "Structure and tables",
+  "h.5b3906d": "Headings come from font size; tables, from alignment.",
+  "OCR donde hace falta": "OCR where it is needed",
+  "Solo en las páginas con poco texto.": "Only on pages with little text.",
+  "Revisas y descargas": "You check and download",
+  "Markdown listo para notas, extracción o RAG.": "Markdown ready for notes, extraction or RAG.",
+  "El PDF completo": "The whole PDF",
+  "El texto, las tablas y el OCR": "The text, the tables and the OCR",
+  "El Markdown, guardado en este navegador": "The Markdown, stored in this browser",
+  "Lo que se descarga de internet": "What is downloaded from the internet",
+  "PDF.js y Tesseract.js, de cdnjs o jsDelivr": "PDF.js and Tesseract.js, from cdnjs or jsDelivr",
+  "Los datos de idioma del OCR, solo si hace falta": "The OCR language data, only if needed",
+  "Tu documento no se envía a ningún sitio": "Your document is not sent anywhere",
+  "Paso 1 de 2": "Step 1 of 2",
+  "Tu documento": "Your document",
+  "h.a2ebbd4": "Choose the PDF and what you want to recover. The whole process happens in your browser.",
+  "Suelta un PDF aquí": "Drop a PDF here",
+  "o haz clic para elegirlo desde tu equipo": "or click to choose it from your computer",
+  "Título del documento": "Document title",
+  "Vacío = detección automática": "Empty = automatic detection",
+  "Idioma del OCR": "OCR language",
+  "Español": "Spanish",
+  "Inglés": "English",
+  "Portugués": "Portuguese",
+  "Español + inglés": "Spanish + English",
+  "Reconstruir tablas por alineación de columnas": "Rebuild tables from column alignment",
+  "Leer con OCR las páginas con poco texto": "Read pages with little text using OCR",
+  "Convertir a Markdown": "Convert to Markdown",
+  "Registro": "Log",
+  "Paso 2 de 2": "Step 2 of 2",
+  "h.27fd3cc": "Check the tables and the OCR text against the original before using them.",
+  "Aún no hay Markdown. Convierte un PDF en el paso anterior.": "There is no Markdown yet. Convert a PDF in the previous step.",
+  "Descargar .md": "Download .md",
+  "Copiar": "Copy",
+  "f.pie": "The PDF does not leave your browser. Always check the tables and the OCR text against the original.",
+  "Documento ficticio de demostración, sin usar ningún PDF": "Fictional demonstration document, without using any PDF",
+  "Listo para convertir «{0}».": "Ready to convert “{0}”.",
+  "Esperando un PDF…": "Waiting for a PDF…",
+  "Ese fichero no parece un PDF.": "That file does not look like a PDF.",
+  "Error: {0}": "Error: {0}",
+  "Fase 1 · Analizando tipografía…": "Phase 1 · Analysing typography…",
+  "Tamaño de cuerpo detectado: {0} pt.": "Body size detected: {0} pt.",
+  "Fase 2 · Detectando tablas por alineación de columnas…": "Phase 2 · Detecting tables by column alignment…",
+  "Tablas reconstruidas: {0}.": "Tables rebuilt: {0}.",
+  "Fase 3 · OCR de páginas con poco texto…": "Phase 3 · OCR of pages with little text…",
+  "Ninguna página estaba por debajo del umbral de texto.": "No page was below the text threshold.",
+  "OCR en la página {0}…": "OCR on page {0}…",
+  "Páginas con texto recuperado por OCR: {0}.": "Pages with text recovered by OCR: {0}.",
+  "Fase 4 · Ensamblando el Markdown…": "Phase 4 · Assembling the Markdown…",
+  "Listo. {0} caracteres.": "Done. {0} characters.",
+  "caracteres": "characters",
+  "páginas": "pages",
+  "tablas": "tables",
+  "páginas con OCR": "pages with OCR",
+  "Markdown copiado al portapapeles.": "Markdown copied to the clipboard.",
+  "El navegador no permitió copiar: usa la descarga.": "The browser did not allow copying: use the download.",
+  "Documento": "Document",
+  "Markdown": "Markdown",
+  "Prueba con el ejemplo: no hace falta ningún PDF.": "Try the example: no PDF needed.",
+  "Siguiente: Markdown": "Next: Markdown",
+  "Elige un PDF y pulsa «Convertir a Markdown».": "Choose a PDF and press “Convert to Markdown”.",
+  "Copia el Markdown o descárgalo como .md.": "Copy the Markdown or download it as .md.",
+  "Jerarquía real": "Real hierarchy",
+  "PDF.js da el tamaño de letra de cada línea. Se compara con el tamaño más frecuente del documento (el cuerpo) para asignar los niveles H2, H3 y H4.": "PDF.js gives the font size of every line. It is compared with the most frequent size in the document (the body) to assign levels H2, H3 and H4.",
+  "Tablas por columnas": "Tables by columns",
+  "Cuando varias líneas seguidas tienen huecos horizontales grandes en las mismas posiciones, se agrupan como filas de una tabla. Funciona bien con rejillas regulares; las tablas irregulares o con celdas combinadas pueden salir imperfectas.": "When several consecutive lines have large horizontal gaps in the same positions, they are grouped as rows of a table. It works well with regular grids; irregular tables or merged cells may come out imperfect.",
+  "OCR selectivo": "Selective OCR",
+  "Si una página tiene muy poco texto (es una imagen o un escaneo), se dibuja y se lee con Tesseract.js. Se aplica a la página completa: en una página con mucho texto, el de una infografía incrustada puede no recuperarse.": "If a page has very little text (it is an image or a scan), it is drawn and read with Tesseract.js. It applies to the whole page: on a page with plenty of text, that of an embedded infographic may not be recovered.",
+  "Privacidad": "Privacy",
+  "El PDF nunca se envía a ningún servidor. Las librerías (PDF.js y Tesseract.js) y los datos de idioma del OCR se descargan de una red de distribución la primera vez; el documento no sale de tu equipo.": "The PDF is never sent to any server. The libraries (PDF.js and Tesseract.js) and the OCR language data are downloaded from a content network the first time; the document does not leave your computer.",
+  "Qué revisar": "What to check",
+  "Comprueba siempre las tablas y el texto leído por OCR (va precedido de una marca OCR) contra el PDF original.": "Always check the tables and the OCR text (preceded by an OCR mark) against the original PDF.",
+  "title": "PDF → Markdown converter · Structure, tables and OCR in the browser",
+  "hero.eyebrow": "Document conversion in your browser · Miguel Hernández University of Elche",
+  "hero.h1": "From PDF to Markdown, <em>without uploading the document</em>",
+  "hero.lede": "It recovers headings from their font size, rebuilds tables from the alignment of their columns and reads scanned pages with OCR.",
+  "f.cat": "App catalogue",
+  "f.mit": "MIT licence",
+  "s.enviar": "Send"
+ },
+ "pt": {
+  "Empezar": "Começar",
+  "Ver un ejemplo": "Ver um exemplo",
+  "Eliges el PDF": "Escolhe o PDF",
+  "Se abre en esta misma pestaña, sin subirlo.": "Abre-se neste mesmo separador, sem ser carregado.",
+  "Estructura y tablas": "Estrutura e tabelas",
+  "h.5b3906d": "Os títulos vêm do tamanho de letra; as tabelas, do alinhamento.",
+  "OCR donde hace falta": "OCR onde faz falta",
+  "Solo en las páginas con poco texto.": "Apenas nas páginas com pouco texto.",
+  "Revisas y descargas": "Revê e descarrega",
+  "Markdown listo para notas, extracción o RAG.": "Markdown pronto para notas, extração ou RAG.",
+  "El PDF completo": "O PDF completo",
+  "El texto, las tablas y el OCR": "O texto, as tabelas e o OCR",
+  "El Markdown, guardado en este navegador": "O Markdown, guardado neste navegador",
+  "Lo que se descarga de internet": "O que é descarregado da internet",
+  "PDF.js y Tesseract.js, de cdnjs o jsDelivr": "PDF.js e Tesseract.js, de cdnjs ou jsDelivr",
+  "Los datos de idioma del OCR, solo si hace falta": "Os dados de idioma do OCR, só se for necessário",
+  "Tu documento no se envía a ningún sitio": "O seu documento não é enviado para lado nenhum",
+  "Paso 1 de 2": "Passo 1 de 2",
+  "Tu documento": "O seu documento",
+  "h.a2ebbd4": "Escolha o PDF e o que quer recuperar. Todo o processo decorre no seu navegador.",
+  "Suelta un PDF aquí": "Largue um PDF aqui",
+  "o haz clic para elegirlo desde tu equipo": "ou clique para o escolher no seu computador",
+  "Título del documento": "Título do documento",
+  "Vacío = detección automática": "Vazio = deteção automática",
+  "Idioma del OCR": "Idioma do OCR",
+  "Español": "Espanhol",
+  "Inglés": "Inglês",
+  "Portugués": "Português",
+  "Español + inglés": "Espanhol + inglês",
+  "Reconstruir tablas por alineación de columnas": "Reconstruir tabelas pelo alinhamento das colunas",
+  "Leer con OCR las páginas con poco texto": "Ler com OCR as páginas com pouco texto",
+  "Convertir a Markdown": "Converter para Markdown",
+  "Registro": "Registo",
+  "Paso 2 de 2": "Passo 2 de 2",
+  "h.27fd3cc": "Reveja as tabelas e o texto lido por OCR face ao original antes de os usar.",
+  "Aún no hay Markdown. Convierte un PDF en el paso anterior.": "Ainda não há Markdown. Converta um PDF no passo anterior.",
+  "Descargar .md": "Descarregar .md",
+  "Copiar": "Copiar",
+  "f.pie": "O PDF não sai do seu navegador. Reveja sempre as tabelas e o texto lido por OCR face ao original.",
+  "Documento ficticio de demostración, sin usar ningún PDF": "Documento fictício de demonstração, sem usar nenhum PDF",
+  "Listo para convertir «{0}».": "Pronto para converter «{0}».",
+  "Esperando un PDF…": "À espera de um PDF…",
+  "Ese fichero no parece un PDF.": "Esse ficheiro não parece um PDF.",
+  "Error: {0}": "Erro: {0}",
+  "Fase 1 · Analizando tipografía…": "Fase 1 · A analisar a tipografia…",
+  "Tamaño de cuerpo detectado: {0} pt.": "Tamanho do corpo detetado: {0} pt.",
+  "Fase 2 · Detectando tablas por alineación de columnas…": "Fase 2 · A detetar tabelas pelo alinhamento das colunas…",
+  "Tablas reconstruidas: {0}.": "Tabelas reconstruídas: {0}.",
+  "Fase 3 · OCR de páginas con poco texto…": "Fase 3 · OCR das páginas com pouco texto…",
+  "Ninguna página estaba por debajo del umbral de texto.": "Nenhuma página estava abaixo do limiar de texto.",
+  "OCR en la página {0}…": "OCR na página {0}…",
+  "Páginas con texto recuperado por OCR: {0}.": "Páginas com texto recuperado por OCR: {0}.",
+  "Fase 4 · Ensamblando el Markdown…": "Fase 4 · A montar o Markdown…",
+  "Listo. {0} caracteres.": "Pronto. {0} caracteres.",
+  "caracteres": "caracteres",
+  "páginas": "páginas",
+  "tablas": "tabelas",
+  "páginas con OCR": "páginas com OCR",
+  "Markdown copiado al portapapeles.": "Markdown copiado para a área de transferência.",
+  "El navegador no permitió copiar: usa la descarga.": "O navegador não permitiu copiar: use o descarregamento.",
+  "Documento": "Documento",
+  "Markdown": "Markdown",
+  "Prueba con el ejemplo: no hace falta ningún PDF.": "Experimente o exemplo: não precisa de nenhum PDF.",
+  "Siguiente: Markdown": "Seguinte: Markdown",
+  "Elige un PDF y pulsa «Convertir a Markdown».": "Escolha um PDF e prima «Converter para Markdown».",
+  "Copia el Markdown o descárgalo como .md.": "Copie o Markdown ou descarregue-o como .md.",
+  "Jerarquía real": "Hierarquia real",
+  "PDF.js da el tamaño de letra de cada línea. Se compara con el tamaño más frecuente del documento (el cuerpo) para asignar los niveles H2, H3 y H4.": "O PDF.js dá o tamanho de letra de cada linha. Compara-se com o tamanho mais frequente do documento (o corpo) para atribuir os níveis H2, H3 e H4.",
+  "Tablas por columnas": "Tabelas por colunas",
+  "Cuando varias líneas seguidas tienen huecos horizontales grandes en las mismas posiciones, se agrupan como filas de una tabla. Funciona bien con rejillas regulares; las tablas irregulares o con celdas combinadas pueden salir imperfectas.": "Quando várias linhas seguidas têm grandes espaços horizontais nas mesmas posições, agrupam-se como linhas de uma tabela. Funciona bem com grelhas regulares; as tabelas irregulares ou com células unidas podem sair imperfeitas.",
+  "OCR selectivo": "OCR seletivo",
+  "Si una página tiene muy poco texto (es una imagen o un escaneo), se dibuja y se lee con Tesseract.js. Se aplica a la página completa: en una página con mucho texto, el de una infografía incrustada puede no recuperarse.": "Se uma página tiver muito pouco texto (é uma imagem ou uma digitalização), é desenhada e lida com o Tesseract.js. Aplica-se à página completa: numa página com muito texto, o de uma infografia incorporada pode não ser recuperado.",
+  "Privacidad": "Privacidade",
+  "El PDF nunca se envía a ningún servidor. Las librerías (PDF.js y Tesseract.js) y los datos de idioma del OCR se descargan de una red de distribución la primera vez; el documento no sale de tu equipo.": "O PDF nunca é enviado para nenhum servidor. As bibliotecas (PDF.js e Tesseract.js) e os dados de idioma do OCR são descarregados de uma rede de distribuição na primeira vez; o documento não sai do seu computador.",
+  "Qué revisar": "O que rever",
+  "Comprueba siempre las tablas y el texto leído por OCR (va precedido de una marca OCR) contra el PDF original.": "Verifique sempre as tabelas e o texto lido por OCR (precedido de uma marca OCR) face ao PDF original.",
+  "title": "Conversor PDF → Markdown · Estrutura, tabelas e OCR no navegador",
+  "hero.eyebrow": "Conversão de documentos no seu navegador · Universidade Miguel Hernández de Elche",
+  "hero.h1": "De PDF para Markdown, <em>sem carregar o documento</em>",
+  "hero.lede": "Recupera os títulos pelo tamanho de letra, reconstrói as tabelas pelo alinhamento das colunas e lê com OCR as páginas digitalizadas.",
+  "f.cat": "Catálogo de apps",
+  "f.mit": "Licença MIT",
+  "s.enviar": "Enviar"
+ }
+};
+
+
+const STEPS = ['Inicio', 'Documento', 'Markdown'];
+const NAV = [['Empezar', 'Prueba con el ejemplo: no hace falta ningún PDF.'], ['Siguiente: Markdown', 'Elige un PDF y pulsa «Convertir a Markdown».'], ['Volver al inicio', 'Copia el Markdown o descárgalo como .md.']];
+const RENDER = {1: pintaDoc, 2: pintaMd};
+const GLOS = [
+  ['Jerarquía real', 'PDF.js da el tamaño de letra de cada línea. Se compara con el tamaño más frecuente del documento (el cuerpo) para asignar los niveles H2, H3 y H4.'],
+  ['Tablas por columnas', 'Cuando varias líneas seguidas tienen huecos horizontales grandes en las mismas posiciones, se agrupan como filas de una tabla. Funciona bien con rejillas regulares; las tablas irregulares o con celdas combinadas pueden salir imperfectas.'],
+  ['OCR selectivo', 'Si una página tiene muy poco texto (es una imagen o un escaneo), se dibuja y se lee con Tesseract.js. Se aplica a la página completa: en una página con mucho texto, el de una infografía incrustada puede no recuperarse.'],
+  ['Privacidad', 'El PDF nunca se envía a ningún servidor. Las librerías (PDF.js y Tesseract.js) y los datos de idioma del OCR se descargan de una red de distribución la primera vez; el documento no sale de tu equipo.'],
+  ['Qué revisar', 'Comprueba siempre las tablas y el texto leído por OCR (va precedido de una marca OCR) contra el PDF original.']
+];
+LIB.tess = 'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js';
+LIB_ESPEJO[LIB.tess] = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/tesseract.min.js'; LIB_GLOBAL[LIB.tess] = 'Tesseract';
+let S = {md: '', nombre: '', pags: 0, tablas: 0, ocr: 0, esEjemplo: false};
+let currentFile = null, ocupado = false;
+
+/* ── ejemplo sin PDF ni red: líneas ficticias que pasan por las mismas funciones que un PDF real ── */
+const EJ = {
+  es: ['Efecto de la práctica espaciada (documento ficticio)', 'Resultados', 'Los datos de esta página son inventados para la demostración.', ['Grupo', 'n', 'Media'], ['Espaciada', '40', '7,8'], ['Intensiva', '41', '6,9'], 'Conclusión', 'La tabla se ha reconstruido por la posición de sus columnas.'],
+  en: ['Effect of spaced practice (fictional document)', 'Results', 'The data on this page is invented for the demonstration.', ['Group', 'n', 'Mean'], ['Spaced', '40', '7.8'], ['Massed', '41', '6.9'], 'Conclusion', 'The table was rebuilt from the position of its columns.'],
+  pt: ['Efeito da prática espaçada (documento fictício)', 'Resultados', 'Os dados desta página são inventados para a demonstração.', ['Grupo', 'n', 'Média'], ['Espaçada', '40', '7,8'], ['Intensiva', '41', '6,9'], 'Conclusão', 'A tabela foi reconstruída pela posição das suas colunas.']
+};
+function aplicaEjemplo() {
+  const L = EJ[LANG] || EJ.es, tam = i => i === 0 ? 20 : (i === 1 || i === 6) ? 14 : 11;
+  const lines = L.map((x, i) => { const size = tam(i), items = (Array.isArray(x) ? x : [x]).map((s, k) => ({str: s, size, x: 60 + k * 160, y: 60 + i * 24, width: s.length * size * .5})); return {y: 60 + i * 24, size, items, text: items.map(z => z.str).join(' ')}; });
+  const {rows, consumed} = detectTables(lines, 11);
+  S = {md: assembleMarkdown([{lines, tableRows: rows, consumedLineIdx: consumed}], 11, L[0], null).replace(/\n## [^\n]*\n/, '\n'), nombre: 'ejemplo.pdf', pags: 1, tablas: rows.length, ocr: 0, esEjemplo: true};
+}
+window.addEventListener('langchange', () => { if (S.esEjemplo) { aplicaEjemplo(); guarda(); } });
+$('btnStart').onclick = () => go(1);
+$('btnEjemplo').onclick = () => { aplicaEjemplo(); guarda(); go(2); toast(t('Documento ficticio de demostración, sin usar ningún PDF')); };
+
+/* ── pantalla 1 ── */
+function log(msg, cls) { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = msg; $('log').appendChild(d); $('log').scrollTop = 1e6; }
+function pintaDoc() { $('fileChip').hidden = !currentFile; if (currentFile) $('fileChip').textContent = currentFile.name + ' · ' + (currentFile.size / 1048576).toLocaleString(locale(), {maximumFractionDigits: 2}) + ' MB'; $('convertBtn').disabled = !currentFile || ocupado; if (!ocupado) $('log').innerHTML = `<div>${esc(currentFile ? t('Listo para convertir «{0}».', currentFile.name) : t('Esperando un PDF…'))}</div>`; }
+function setFile(f) { if (ocupado) return; if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return toast(t('Ese fichero no parece un PDF.')); currentFile = f; pintaDoc(); }
+const dz = $('dropzone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]); });
+$('fileInput').onchange = e => { if (e.target.files.length) setFile(e.target.files[0]); e.target.value = ''; };
+$('convertBtn').onclick = async () => { if (!currentFile || ocupado) return; ocupado = true; $('convertBtn').disabled = true; try { await runConversion(currentFile); } catch (err) { log(t('Error: {0}', err.message), 'warn'); toast(err.message, 7000); } finally { ocupado = false; $('convertBtn').disabled = false; } };
+
+/* ── núcleo de conversión ── */
+async function runConversion(file) {
+  $('log').innerHTML = '';
+  const titleOverride = $('titleOverride').value.trim(), recoverTables = $('recoverTables').checked, useOcr = $('useOcr').checked, ocrLang = $('ocrLang').value;
+  log(t('Fase 1 · Analizando tipografía…'));
+  await cargaLib([LIB.pdf]); pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfw;
+  const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+  const meta = await pdf.getMetadata().catch(() => null);
+  const pages = [], sizeHist = new Map();
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p), viewport = page.getViewport({scale: 1}), lines = await getPageLines(page, viewport);
+    let charCount = 0;
+    for (const line of lines) for (const it of line.items) { const key = Math.round(it.size * 2) / 2; sizeHist.set(key, (sizeHist.get(key) || 0) + it.str.trim().length); charCount += it.str.trim().length; }
+    pages.push({n: p, page, viewport, lines, charCount});
+  }
+  const bodySize = mostCommon(sizeHist) || 11;
+  log(t('Tamaño de cuerpo detectado: {0} pt.', bodySize));
+  log(t('Fase 2 · Detectando tablas por alineación de columnas…'));
+  let tableCount = 0;
+  for (const pg of pages) { const r = recoverTables ? detectTables(pg.lines, bodySize) : {rows: [], consumed: new Set()}; pg.tableRows = r.rows; pg.consumedLineIdx = r.consumed; tableCount += r.rows.length; }
+  log(t('Tablas reconstruidas: {0}.', tableCount));
+  log(t('Fase 3 · OCR de páginas con poco texto…'));
+  let ocrPages = 0;
+  const candidates = useOcr ? pages.filter(pg => pg.charCount < 120) : [];
+  if (useOcr && !candidates.length) log(t('Ninguna página estaba por debajo del umbral de texto.'));
+  if (candidates.length) {
+    await cargaLib([LIB.tess]);
+    const worker = await Tesseract.createWorker(ocrLang, 1);
+    for (const pg of candidates) {
+      log(t('OCR en la página {0}…', pg.n));
+      const canvas = document.createElement('canvas'), vp = pg.page.getViewport({scale: 2.2});
+      canvas.width = vp.width; canvas.height = vp.height;
+      await pg.page.render({canvasContext: canvas.getContext('2d'), viewport: vp}).promise;
+      const {data} = await worker.recognize(canvas);
+      pg.ocrText = (data.text || '').trim(); if (pg.ocrText) ocrPages++;
+    }
+    await worker.terminate();
+  }
+  log(t('Páginas con texto recuperado por OCR: {0}.', ocrPages), ocrPages ? 'ok' : '');
+  log(t('Fase 4 · Ensamblando el Markdown…'));
+  S = {md: assembleMarkdown(pages, bodySize, titleOverride, meta), nombre: file.name, pags: pdf.numPages, tablas: tableCount, ocr: ocrPages, esEjemplo: false};
+  await guardaYa(); log(t('Listo. {0} caracteres.', nf(S.md.length)), 'ok'); go(2);
+}
+
+/* ── pantalla 2 ── */
+function pintaMd() {
+  const hay = !!S.md; $('mdVacio').hidden = hay; $('mdCaja').hidden = !hay; if (!hay) return;
+  $('mdNombre').textContent = S.nombre; $('preview').textContent = S.md;
+  $('stats').innerHTML = [[nf(S.md.length), t('caracteres')], [S.pags, t('páginas')], [S.tablas, t('tablas')], [S.ocr, t('páginas con OCR')]].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${esc(l)}</span></div>`).join('');
+}
+$('copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(S.md); toast(t('Markdown copiado al portapapeles.')); } catch { toast(t('El navegador no permitió copiar: usa la descarga.')); } };
+$('downloadBtn').onclick = () => dl(S.nombre.replace(/\.pdf$/i, '') + '.md', S.md, 'text/markdown;charset=utf-8');
 
 // ---------- extracción de líneas ----------
 
@@ -499,6 +1347,7 @@ function detectTables(lines, bodySize){
         }
         return rowCells;
       });
+      table.ini = run[0].idx;   // línea en la que empieza: así dos tablas seguidas no se pisan
       rows.push(table);
       run.forEach(r => consumed.add(r.idx));
     }
@@ -551,10 +1400,10 @@ function rowsToMarkdown(table){
   const header = table[0];
   const sep = header.map(() => '---');
   const body = table.slice(1);
-  const esc = s => (s || '').replace(/\|/g, '\\|');
-  let out = '| ' + header.map(esc).join(' | ') + ' |\n';
+  const celda = s => (s || '').replace(/\|/g, '\\|');
+  let out = '| ' + header.map(celda).join(' | ') + ' |\n';
   out += '| ' + sep.join(' | ') + ' |\n';
-  for (const row of body) out += '| ' + row.map(esc).join(' | ') + ' |\n';
+  for (const row of body) out += '| ' + row.map(celda).join(' | ') + ' |\n';
   return out;
 }
 
@@ -590,18 +1439,13 @@ function assembleMarkdown(pages, bodySize, titleOverride, meta){
   if (title) out.push('# ' + title, '');
 
   pages.forEach((pg, pageIdx) => {
-    let tableCursor = 0;
     const tableRowsForPage = pg.tableRows || [];
     let i = 0;
     while (i < pg.lines.length){
       if (pg.consumedLineIdx.has(i)){
-        // saltar hasta el final del bloque consumido consecutivo, insertar la tabla una vez
-        const startI = i;
-        while (i < pg.lines.length && pg.consumedLineIdx.has(i)) i++;
-        if (tableCursor < tableRowsForPage.length){
-          out.push(rowsToMarkdown(tableRowsForPage[tableCursor]), '');
-          tableCursor++;
-        }
+        const tb = tableRowsForPage.find(x => x.ini === i);
+        if (tb) out.push('', rowsToMarkdown(tb), '');
+        i++;
         continue;
       }
       const line = pg.lines[i];
@@ -629,7 +1473,9 @@ function assembleMarkdown(pages, bodySize, titleOverride, meta){
 
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
-</script>
 
-</body>
-</html>
+/* ── arranque ── */
+(async () => { const p = await cargaEstado(); if (p) S = {...S, ...p}; iniciaUI(); if (S.esEjemplo) aplicaEjemplo(); go(0); })();
+
+</script>
+</body></html>
